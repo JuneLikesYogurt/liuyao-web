@@ -1,12 +1,10 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useMemo,
   useRef,
-  useState,
-  type ReactNode
+  useState
 } from "react";
 
 import { useYongshenTrendSelection } from "@/components/result/yongshen-trend-context";
@@ -26,13 +24,8 @@ const Y_MAX = 1;
 const Y_TICKS = [-1, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 1] as const;
 /** 半轴上 0–0.5 所占比例，让靠近零的分数还能拉开。 */
 const Y_INNER_SHARE = 0.72;
-const SVG_W = 560;
 const SVG_H = 300;
-const PAD = { l: 22, r: 28, t: 36, b: 36 };
-/** 数据线离开纵轴，地支不压在轴线上。 */
-const AXIS_INSET = 18;
-
-type ScrollEdges = { left: boolean; right: boolean };
+const PLOT_INSET_Y = 36;
 
 function clampY(v: number): number {
   return Math.max(Y_MIN, Math.min(Y_MAX, v));
@@ -47,8 +40,8 @@ function yUnit(v: number): number {
 }
 
 function valueToY(v: number): number {
-  const innerH = SVG_H - PAD.t - PAD.b;
-  return PAD.t + innerH * (1 - (yUnit(v) + 1) / 2);
+  const innerH = SVG_H - 2 * PLOT_INSET_Y;
+  return PLOT_INSET_Y + innerH * (1 - (yUnit(v) + 1) / 2);
 }
 
 function formatTick(tick: number): string {
@@ -75,62 +68,6 @@ function formatCount(v: number | null | undefined): string {
   return String(Number(v.toFixed(4)));
 }
 
-function TrendScroll({
-  children,
-  watch,
-  active,
-  onEdges
-}: {
-  children: ReactNode;
-  watch: string;
-  active: boolean;
-  onEdges: (edges: ScrollEdges) => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [mark, setMark] = useState({ left: 0, width: 100, overflow: false });
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => {
-      const max = el.scrollWidth - el.clientWidth;
-      const overflow = max > 2;
-      setMark({
-        left: overflow ? (el.scrollLeft / el.scrollWidth) * 100 : 0,
-        width: overflow ? (el.clientWidth / el.scrollWidth) * 100 : 100,
-        overflow
-      });
-      if (active) {
-        onEdges({
-          left: overflow && el.scrollLeft > 2,
-          right: overflow && el.scrollLeft < max - 2
-        });
-      }
-    };
-    measure();
-    el.addEventListener("scroll", measure, { passive: true });
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => {
-      el.removeEventListener("scroll", measure);
-      observer.disconnect();
-    };
-  }, [watch, active, onEdges]);
-
-  return (
-    <>
-      <div ref={ref} className="trend-scroll">
-        {children}
-      </div>
-      {mark.overflow ? (
-        <div className="trend-scroll-mark" aria-hidden="true">
-          <i style={{ width: `${mark.width}%`, left: `${mark.left}%` }} />
-        </div>
-      ) : null}
-    </>
-  );
-}
-
 function Heatmap({
   values,
   currentMonthIndex,
@@ -154,7 +91,7 @@ function Heatmap({
       role="grid"
       aria-label="热力图，行是月支，列是日支"
     >
-      <span />
+      <span className="heat-label trend-axis-unit" aria-hidden="true">月</span>
       {DIZHI_12.map((zhi, di) => (
         <span
           key={`col-${zhi}`}
@@ -256,31 +193,36 @@ function LineChart({
   monthZhi,
   selectedDayIndex,
   benguaDayIndex,
-  onSelectDay,
-  scrollWatch,
-  scrollActive,
-  onScrollEdges
+  onSelectDay
 }: {
   values: number[];
   monthZhi: string;
   selectedDayIndex: number;
   benguaDayIndex: number;
   onSelectDay: (dayIndex: number) => void;
-  scrollWatch: string;
-  scrollActive: boolean;
-  onScrollEdges: (edges: ScrollEdges) => void;
 }) {
-  const plotL = PAD.l + AXIS_INSET;
-  const plotR = SVG_W - PAD.r;
-  const plotW = plotR - plotL;
-  const points = useMemo(() => {
-    return values.map((v, i) => ({
-      x: plotL + (plotW * i) / 11,
-      y: valueToY(v),
-      v,
-      zhi: DIZHI_12[i] ?? ""
-    }));
-  }, [values, plotL, plotW]);
+  const plotRef = useRef<HTMLDivElement>(null);
+  const [plotWidth, setPlotWidth] = useState(0);
+
+  useEffect(() => {
+    const plot = plotRef.current;
+    if (!plot) return;
+    setPlotWidth(plot.getBoundingClientRect().width);
+    const observer = new ResizeObserver(([entry]) => {
+      setPlotWidth(entry.contentRect.width);
+    });
+    observer.observe(plot);
+    return () => observer.disconnect();
+  }, []);
+
+  // 每个折线点放在对应热力格的中心，两图共用左轴留白和十二个等宽列。
+  const dayWidth = plotWidth / DIZHI_12.length;
+  const points = values.map((v, i) => ({
+    x: dayWidth * (i + 0.5),
+    y: valueToY(v),
+    v,
+    zhi: DIZHI_12[i]
+  }));
   const yTop = valueToY(Y_MAX);
   const yBottom = valueToY(Y_MIN);
   const y0 = valueToY(0);
@@ -305,18 +247,20 @@ function LineChart({
           </li>
         ))}
       </ol>
-      <div className="chart-plot">
-        <TrendScroll watch={scrollWatch} active={scrollActive} onEdges={onScrollEdges}>
+      <div ref={plotRef} className="chart-plot" style={{ height: SVG_H }}>
+        {plotWidth > 0 ? (
           <svg
             className="line-chart"
-            viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-            role="img"
+            viewBox={`0 0 ${plotWidth} ${SVG_H}`}
+            width={plotWidth}
+            height={SVG_H}
+            role="group"
             aria-label={`${monthZhi}月十二日支用神计数折线`}
           >
             <line
               className="chart-axis"
-              x1={PAD.l}
-              x2={PAD.l}
+              x1={0}
+              x2={0}
               y1={yTop}
               y2={yBottom}
             />
@@ -332,8 +276,8 @@ function LineChart({
                       ? "chart-grid-line"
                       : "chart-grid-line chart-grid-line--minor"
                   }
-                  x1={PAD.l}
-                  x2={plotR}
+                  x1={0}
+                  x2={plotWidth}
                   y1={y}
                   y2={y}
                 />
@@ -341,8 +285,8 @@ function LineChart({
             })}
             <line
               className="chart-zero"
-              x1={PAD.l}
-              x2={plotR}
+              x1={0}
+              x2={plotWidth}
               y1={y0}
               y2={y0}
             />
@@ -352,24 +296,6 @@ function LineChart({
               const isSelected = i === selectedDayIndex;
               return (
                 <g key={p.zhi}>
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={12}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`${p.zhi} ${formatCount(p.v)}${isBengua ? "，本卦日支" : ""}`}
-                    aria-pressed={isSelected}
-                    className="chart-hit"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => onSelectDay(i)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        onSelectDay(i);
-                      }
-                    }}
-                  />
                   {isBengua ? (
                     <circle className="chart-bengua-ring" cx={p.x} cy={p.y} r={6.5} />
                   ) : null}
@@ -399,12 +325,32 @@ function LineChart({
                   >
                     {p.zhi}
                   </text>
+                  <rect
+                    x={i * dayWidth}
+                    y={yTop}
+                    width={dayWidth}
+                    height={SVG_H - yTop}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`${p.zhi} ${formatCount(p.v)}${isBengua ? "，本卦日支" : ""}`}
+                    aria-pressed={isSelected}
+                    className="chart-hit"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => onSelectDay(i)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onSelectDay(i);
+                      }
+                    }}
+                  />
                 </g>
               );
             })}
           </svg>
-        </TrendScroll>
+        ) : null}
       </div>
+      <span className="trend-axis-unit trend-axis-unit--day" aria-hidden="true">日</span>
     </div>
   );
 }
@@ -412,21 +358,13 @@ function LineChart({
 export function YongshenDayZhiTrend({ liuyaoId }: { liuyaoId: string }) {
   const { selection } = useYongshenTrendSelection();
   const { yao, countValue, calcLoading } = selection;
-  const [view, setView] = useState<"heat" | "chart">("chart");
   const [payload, setPayload] = useState<CountYongshenGridResult | null>(null);
   const [payloadKey, setPayloadKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedMonthIndex, setSelectedMonthIndex] = useState(0);
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
-  const [fade, setFade] = useState<ScrollEdges>({ left: false, right: false });
   const fetchedKeyRef = useRef<string | null>(null);
-
-  const onEdges = useCallback((next: ScrollEdges) => {
-    setFade((prev) =>
-      prev.left === next.left && prev.right === next.right ? prev : next
-    );
-  }, []);
 
   const requestKey =
     yao != null && countValue != null ? `${liuyaoId}:${yao}:${countValue}` : null;
@@ -497,26 +435,6 @@ export function YongshenDayZhiTrend({ liuyaoId }: { liuyaoId: string }) {
           <p className="page-kicker">时势</p>
           <h2 className="section-title">日月地支趋势</h2>
         </div>
-        {showChart ? (
-          <div className="segmented" role="group" aria-label="趋势视图">
-            <button
-              className="segmented__item"
-              type="button"
-              aria-pressed={view === "chart"}
-              onClick={() => setView("chart")}
-            >
-              折线图
-            </button>
-            <button
-              className="segmented__item"
-              type="button"
-              aria-pressed={view === "heat"}
-              onClick={() => setView("heat")}
-            >
-              热力图
-            </button>
-          </div>
-        ) : null}
       </div>
 
       {showPrompt ? (
@@ -527,63 +445,43 @@ export function YongshenDayZhiTrend({ liuyaoId }: { liuyaoId: string }) {
         <p className="trend-empty trend-empty--error">{error}</p>
       ) : showChart && payload ? (
         <>
-          <div className="trend-shell">
-            <div
-              className={[
-                "trend-viewport",
-                fade.left ? "is-fade-left" : "",
-                fade.right ? "is-fade-right" : ""
-              ]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <div className={view === "heat" ? "trend-track is-heat" : "trend-track"}>
-                <div className="trend-panel">
-                  <LineChart
-                    values={lineValues}
-                    monthZhi={selectedMonthZhi}
-                    selectedDayIndex={selectedDayIndex}
-                    benguaDayIndex={
-                      selectedMonthIndex === currentMonthIndex
-                        ? currentDayIndex
-                        : -1
-                    }
-                    onSelectDay={setSelectedDayIndex}
-                    scrollWatch={`chart-${selectedMonthIndex}`}
-                    scrollActive={view === "chart"}
-                    onScrollEdges={onEdges}
-                  />
-                </div>
-                <div className="trend-panel">
-                  <TrendScroll watch="heat" active={view === "heat"} onEdges={onEdges}>
-                    <Heatmap
-                      values={payload.values}
-                      currentMonthIndex={currentMonthIndex}
-                      currentDayIndex={currentDayIndex}
-                      selectedMonthIndex={selectedMonthIndex}
-                      selectedDayIndex={selectedDayIndex}
-                      onSelect={(mi, di) => {
-                        setSelectedMonthIndex(mi);
-                        setSelectedDayIndex(di);
-                      }}
-                      onSelectMonth={setSelectedMonthIndex}
-                    />
-                  </TrendScroll>
-                  <div className="heat-legend">
-                    <span>收敛</span>
-                    <i className="legend-swatch heat-n3" />
-                    <i className="legend-swatch heat-n1" />
-                    <i className="legend-swatch heat-0" />
-                    <i className="legend-swatch heat-p1" />
-                    <i className="legend-swatch heat-p3" />
-                    <span>增强</span>
-                  </div>
-                </div>
-              </div>
+          <div className="trend-shell real-trend__charts">
+            <div className="trend-panel">
+              <LineChart
+                values={lineValues}
+                monthZhi={selectedMonthZhi}
+                selectedDayIndex={selectedDayIndex}
+                benguaDayIndex={
+                  selectedMonthIndex === currentMonthIndex
+                    ? currentDayIndex
+                    : -1
+                }
+                onSelectDay={setSelectedDayIndex}
+              />
             </div>
-            <div className="trend-position" aria-hidden="true">
-              <i className={view === "chart" ? "is-current" : undefined} />
-              <i className={view === "heat" ? "is-current" : undefined} />
+            <div className="trend-panel">
+              <Heatmap
+                values={payload.values}
+                currentMonthIndex={currentMonthIndex}
+                currentDayIndex={currentDayIndex}
+                selectedMonthIndex={selectedMonthIndex}
+                selectedDayIndex={selectedDayIndex}
+                onSelect={(mi, di) => {
+                  setSelectedMonthIndex(mi);
+                  setSelectedDayIndex(di);
+                }}
+                onSelectMonth={setSelectedMonthIndex}
+              />
+              <span className="trend-axis-unit trend-axis-unit--day" aria-hidden="true">日</span>
+              <div className="heat-legend">
+                <span>收敛</span>
+                <i className="legend-swatch heat-n3" />
+                <i className="legend-swatch heat-n1" />
+                <i className="legend-swatch heat-0" />
+                <i className="legend-swatch heat-p1" />
+                <i className="legend-swatch heat-p3" />
+                <span>增强</span>
+              </div>
             </div>
           </div>
           <p className="trend-caption">

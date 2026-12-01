@@ -180,14 +180,30 @@ export interface YongshenRecord {
   feedback_time?: string | null;
 }
 
-/** 保存反馈：全量提交 feedback_correct + comment */
+export interface GuaFeedbackFields {
+  prediction_result: string | null;
+  judgment: string | null;
+  actual_result: string | null;
+  fulfillment_year: string | null;
+  fulfillment_month: string | null;
+  fulfillment_day: string | null;
+  fulfillment_hour: string | null;
+}
+
+export const FEEDBACK_TEXT_LIMIT = 500;
+
+export function countFeedbackCharacters(value: string | null): number {
+  return Array.from(value ?? "").length;
+}
+
+/** 整卦字段全量保存，空值可清除旧内容。 */
 export async function saveResultFeedback(params: {
   liuyaoId: string;
   yongshen: number;
   feedback_correct: boolean | null;
-  comment: string;
+  feedback: GuaFeedbackFields;
 }): Promise<void> {
-  const { liuyaoId, yongshen, feedback_correct, comment } = params;
+  const { liuyaoId, yongshen, feedback_correct, feedback } = params;
   if (!Number.isFinite(yongshen) || yongshen < 0 || yongshen > 6) {
     throw new Error("用神爻位无效");
   }
@@ -204,7 +220,7 @@ export async function saveResultFeedback(params: {
       liuyao_id: Number(liuyaoId),
       yongshen,
       feedback_correct,
-      comment: comment ?? ""
+      ...feedback
     })
   });
 
@@ -248,7 +264,7 @@ export interface GuaInfo {
   yao_liuqin_fu?: string[];
 }
 
-export interface LiuYaoDetail {
+export interface LiuYaoDetail extends Partial<GuaFeedbackFields> {
   liuyao_id: number;
   title: string | null;
   date: string | null;
@@ -263,8 +279,6 @@ export interface LiuYaoDetail {
   biangua: GuaInfo | null;
   /** 六兽等，与 `index` 一致：索引 0 = 初爻，5 = 上爻 */
   bengua_liushou_by_yao: string[] | null;
-  /** 整卦反馈记录（全卦一份） */
-  comment?: string | null;
   /** 各爻用神计算与应验反馈 */
   yongshen_records?: YongshenRecord[] | null;
   [key: string]: unknown;

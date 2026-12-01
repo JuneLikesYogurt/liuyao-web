@@ -3,6 +3,8 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { countFeedbackCharacters, FEEDBACK_TEXT_LIMIT, type GuaFeedbackFields } from "@/lib/api";
+import { DIZHI_12 } from "@/lib/dizhi";
 import { yaoWeiLabel } from "@/lib/yao-wei";
 
 export function GuaFeedbackPanel({
@@ -12,11 +14,12 @@ export function GuaFeedbackPanel({
   calcLoading,
   calcError,
   feedbackCorrect,
-  comment,
+  feedback,
+  feedbackTooLong,
   saving,
   saveError,
   onFeedbackCorrectChange,
-  onCommentChange,
+  onFieldChange,
   onRecalculate,
   onSave
 }: {
@@ -26,11 +29,12 @@ export function GuaFeedbackPanel({
   calcLoading: boolean;
   calcError: string | null;
   feedbackCorrect: boolean | null;
-  comment: string;
+  feedback: GuaFeedbackFields;
+  feedbackTooLong: boolean;
   saving?: boolean;
   saveError?: string | null;
   onFeedbackCorrectChange: (value: boolean | null) => void;
-  onCommentChange: (value: string) => void;
+  onFieldChange: (field: keyof GuaFeedbackFields, value: string) => void;
   onRecalculate: () => void;
   onSave: () => void | Promise<void>;
 }) {
@@ -89,19 +93,47 @@ export function GuaFeedbackPanel({
           </div>
 
           <div className="real-feedback__body">
-            <div className="field-wrap">
-              <label htmlFor="gua-feedback-comment" className="field-label">
-                反馈记录
-              </label>
-              <textarea
-                id="gua-feedback-comment"
-                value={comment}
-                onChange={(e) => onCommentChange(e.target.value)}
-                rows={4}
-                className="field real-feedback__textarea"
-                placeholder="选填：记录本卦复盘、问题等（全卦一份）"
-              />
-            </div>
+            <FeedbackText
+              field="prediction_result"
+              label="预测结果"
+              value={feedback.prediction_result}
+              onChange={onFieldChange}
+            />
+            <fieldset className="real-feedback__timing">
+              <legend className="field-label">应期</legend>
+              <div className="real-feedback__timing-fields">
+                {([
+                  ["fulfillment_year", "年"],
+                  ["fulfillment_month", "月"],
+                  ["fulfillment_day", "日"],
+                  ["fulfillment_hour", "时"]
+                ] as const).map(([field, label]) => (
+                  <label key={field} className="field-wrap">
+                    <span className="field-label">{label}</span>
+                    <select
+                      className="field"
+                      value={feedback[field] ?? ""}
+                      onChange={(event) => onFieldChange(field, event.target.value)}
+                    >
+                      <option value="">未选</option>
+                      {DIZHI_12.map((branch) => <option key={branch}>{branch}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <FeedbackText
+              field="judgment"
+              label="断语"
+              value={feedback.judgment}
+              onChange={onFieldChange}
+            />
+            <FeedbackText
+              field="actual_result"
+              label="应验结果"
+              value={feedback.actual_result}
+              onChange={onFieldChange}
+            />
 
             {showYongshenSection ? (
               <div>
@@ -143,7 +175,7 @@ export function GuaFeedbackPanel({
             <button
               className="button button--ink"
               type="button"
-              disabled={saving || calcLoading}
+              disabled={saving || calcLoading || feedbackTooLong}
               onClick={() => void onSave()}
             >
               {saving ? "保存中…" : "保存反馈"}
@@ -152,6 +184,40 @@ export function GuaFeedbackPanel({
         </section>
       </FeedbackSlot>
     </>
+  );
+}
+
+function FeedbackText({
+  field,
+  label,
+  value,
+  onChange
+}: {
+  field: "prediction_result" | "judgment" | "actual_result";
+  label: string;
+  value: string | null;
+  onChange: (field: keyof GuaFeedbackFields, value: string) => void;
+}) {
+  const id = `gua-feedback-${field}`;
+  const count = countFeedbackCharacters(value);
+  const tooLong = count > FEEDBACK_TEXT_LIMIT;
+
+  return (
+    <div className="field-wrap">
+      <label htmlFor={id} className="field-label">{label}</label>
+      <textarea
+        id={id}
+        value={value ?? ""}
+        onChange={(event) => onChange(field, event.target.value)}
+        rows={4}
+        className="field real-feedback__textarea"
+        aria-invalid={tooLong}
+        aria-describedby={`${id}-count`}
+      />
+      <small id={`${id}-count`} className={tooLong ? "auth-message--error" : undefined}>
+        {count} / {FEEDBACK_TEXT_LIMIT}{tooLong ? "，请缩短内容" : ""}
+      </small>
+    </div>
   );
 }
 

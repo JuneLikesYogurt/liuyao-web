@@ -7,8 +7,11 @@ import { GuaFeedbackPanel } from "@/components/result/gua-feedback-panel";
 import type { GuaYaoRow } from "@/components/result/gua-module";
 import { ResultPanGrid } from "@/components/result/result-pan-grid";
 import {
+  countFeedbackCharacters,
+  FEEDBACK_TEXT_LIMIT,
   fetchCountYongshen,
   saveResultFeedback,
+  type GuaFeedbackFields,
   type YongshenRecord
 } from "@/lib/api";
 import { yaoWeiLabel } from "@/lib/yao-wei";
@@ -32,7 +35,7 @@ function recordsByYao(records: YongshenRecord[] | undefined) {
 
 export function BenGuaYongShenClient({
   liuyaoId,
-  initialComment,
+  initialFeedback,
   initialYongshenRecords,
   liushouLabels,
   benLines,
@@ -43,7 +46,7 @@ export function BenGuaYongShenClient({
   bianName
 }: {
   liuyaoId: string;
-  initialComment?: string | null;
+  initialFeedback: GuaFeedbackFields;
   initialYongshenRecords?: YongshenRecord[] | null;
   liushouLabels: string[];
   benLines: GuaYaoRow[];
@@ -65,7 +68,9 @@ export function BenGuaYongShenClient({
   const [calcError, setCalcError] = useState<string | null>(null);
   const [countValue, setCountValue] = useState<number | null>(null);
   const [feedbackCorrect, setFeedbackCorrect] = useState<boolean | null>(null);
-  const [comment, setComment] = useState(initialComment ?? "");
+  const [feedback, setFeedback] = useState(initialFeedback);
+  const feedbackTooLong = [feedback.prediction_result, feedback.judgment, feedback.actual_result]
+    .some((value) => countFeedbackCharacters(value) > FEEDBACK_TEXT_LIMIT);
   const [recordMap, setRecordMap] = useState(initialRecordMap);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -158,6 +163,7 @@ export function BenGuaYongShenClient({
   };
 
   const handleSaveFeedback = async () => {
+    if (feedbackTooLong || saving) return;
     const canSaveYongshenFeedback =
       outcomeYao != null && countValue != null && !calcLoading;
     setSaving(true);
@@ -167,7 +173,7 @@ export function BenGuaYongShenClient({
         liuyaoId,
         yongshen: canSaveYongshenFeedback ? outcomeYao : 0,
         feedback_correct: canSaveYongshenFeedback ? feedbackCorrect : null,
-        comment
+        feedback
       });
       if (canSaveYongshenFeedback && outcomeYao != null && countValue != null) {
         setRecordMap((prev) => {
@@ -217,11 +223,15 @@ export function BenGuaYongShenClient({
         calcLoading={calcLoading}
         calcError={calcError}
         feedbackCorrect={feedbackCorrect}
-        comment={comment}
+        feedback={feedback}
+        feedbackTooLong={feedbackTooLong}
         saving={saving}
         saveError={saveError}
         onFeedbackCorrectChange={setFeedbackCorrect}
-        onCommentChange={setComment}
+        onFieldChange={(field, value) => {
+          setFeedback((prev) => ({ ...prev, [field]: value === "" ? null : value }));
+          setSaveError(null);
+        }}
         onRecalculate={handleRecalculate}
         onSave={handleSaveFeedback}
       />

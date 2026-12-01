@@ -82,7 +82,15 @@ export function BenGuaDetailContent({
   return (
     <BenGuaYongShenClient
       liuyaoId={liuyaoId}
-      initialComment={detail.comment}
+      initialFeedback={{
+        prediction_result: detail.prediction_result ?? null,
+        judgment: detail.judgment ?? null,
+        actual_result: detail.actual_result ?? null,
+        fulfillment_year: detail.fulfillment_year ?? null,
+        fulfillment_month: detail.fulfillment_month ?? null,
+        fulfillment_day: detail.fulfillment_day ?? null,
+        fulfillment_hour: detail.fulfillment_hour ?? null
+      }}
       initialYongshenRecords={detail.yongshen_records}
       liushouLabels={liushouLabels}
       benLines={benLines}

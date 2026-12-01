@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
+import { DeleteGuaButton } from "@/components/history/delete-gua-button";
 import { formatDisplayDateTime } from "@/lib/cast-datetime";
 import { getClientAuthToken } from "@/lib/client-auth-token";
 
@@ -114,6 +115,7 @@ function HistoryListViewInner({
   const qFromUrl = searchParams.get("q")?.trim() ?? "";
   const userIdFromUrl = showUserFilter ? parseUserId(searchParams.get("userId")) : "";
 
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [items, setItems] = useState<HistoryRow[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
@@ -150,7 +152,7 @@ function HistoryListViewInner({
   );
 
   const load = useCallback(
-    async (pageIndex: number, pageSize: number, q: string, userId: string) => {
+    async (pageIndex: number, pageSize: number, q: string, userId: string, signal: AbortSignal) => {
       const token = getClientAuthToken();
 
       if (!token) {
@@ -171,7 +173,8 @@ function HistoryListViewInner({
         if (showUserFilter && userId) qs.set("userId", userId);
 
         const res = await fetch(`${apiPath}?${qs.toString()}`, {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
+          signal
         });
 
         const raw = await res.text();
@@ -188,6 +191,8 @@ function HistoryListViewInner({
           throw new Error("记录数据格式异常，请稍后再试");
         }
 
+        if (signal.aborted) return;
+
         if (res.status === 401) {
           router.push(`/login?next=${encodeURIComponent(loginNext)}`);
           return;
@@ -203,7 +208,12 @@ function HistoryListViewInner({
           );
         }
 
-        setItems(Array.isArray(data.content) ? data.content : []);
+        const rows = Array.isArray(data.content) ? data.content : [];
+        if (rows.length === 0 && pageIndex > 0 && pageIndex >= (data.totalPages ?? 0)) {
+          replaceUrl({ page: pageIndex - 1, size: pageSize, q, userId });
+          return;
+        }
+        setItems(rows);
         setTotalPages(
           typeof data.totalPages === "number" && data.totalPages >= 0
             ? data.totalPages
@@ -215,20 +225,23 @@ function HistoryListViewInner({
             : 0
         );
       } catch (e) {
+        if (signal.aborted) return;
         setError(e instanceof Error ? e.message : "加载失败");
         setItems([]);
         setTotalPages(0);
         setTotalElements(0);
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     },
-    [router, apiPath, loginNext, showUserFilter]
+    [router, apiPath, loginNext, showUserFilter, replaceUrl]
   );
 
   useEffect(() => {
-    void load(pageFromUrl, sizeFromUrl, qFromUrl, userIdFromUrl);
-  }, [load, queryKey, pageFromUrl, sizeFromUrl, qFromUrl, userIdFromUrl]);
+    const controller = new AbortController();
+    void load(pageFromUrl, sizeFromUrl, qFromUrl, userIdFromUrl, controller.signal);
+    return () => controller.abort();
+  }, [load, queryKey, pageFromUrl, sizeFromUrl, qFromUrl, userIdFromUrl, refreshVersion]);
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -388,7 +401,7 @@ function HistoryListViewInner({
 
       {!loading && items.length > 0 && (
             <section className="records-list" aria-label="排盘记录列表">
-              <div className="record-head"><span></span><span>所问与卦象</span><span>起卦时间</span><span>方式</span><span>归属</span><span></span></div>
+              <div className="record-entry record-entry--head"><div className="record-head"><span></span><span>所问与卦象</span><span>起卦时间</span><span className="record-cell--method">方式</span><span className="record-cell--status">归属</span><span></span></div></div>
               {items.map((row, idx) => {
                 const id = row.liuyao_id;
                 const key =
@@ -401,22 +414,21 @@ function HistoryListViewInner({
                 const owner = showOwnerMeta
                   ? row.username || (row.user_id != null ? `用户 ${row.user_id}` : "—")
                   : id != null ? `编号 ${id}` : "—";
-                const inner = <><span className="record-number">{String(idx + 1).padStart(2, "0")}</span><div className="record-question"><strong>{row.title?.trim() || "（无标题）"}</strong><span>{id != null ? `卦例 · ${id}` : "待补全"}</span></div><span className="record-cell">{formatDisplayDateTime(row.date)}</span><span className="record-cell record-cell--method">六爻纳甲</span><span className="record-cell record-cell--status">{owner}</span><span className="record-arrow">→</span></>;
+                const inner = <><span className="record-number">{String(idx + 1).padStart(2, "0")}</span><div className="record-question"><strong>{row.title?.trim() || "（无标题）"}</strong><span>{id != null ? `卦例 · ${id}` : "待补全"}</span></div><span className="record-cell">{formatDisplayDateTime(row.date)}</span><span className="record-cell record-cell--method">天机六爻</span><span className="record-cell record-cell--status">{owner}</span><span className="record-arrow">→</span></>;
 
-                return href ? (
-                  <Link
-                    key={key}
-                    href={href}
-                    className="record-row"
-                  >
-                    {inner}
-                  </Link>
-                ) : (
-                  <div
-                    key={key}
-                    className="record-row"
-                  >
-                    {inner}
+                return (
+                  <div className="record-entry" key={key}>
+                    {href ? <Link href={href} className="record-row">{inner}</Link> : (
+                      <div className="record-row">{inner}</div>
+                    )}
+                    {id != null ? (
+                      <DeleteGuaButton
+                        id={id}
+                        title={row.title}
+                        loginNext={loginNext}
+                        onDeleted={() => setRefreshVersion((version) => version + 1)}
+                      />
+                    ) : null}
                   </div>
                 );
               })}

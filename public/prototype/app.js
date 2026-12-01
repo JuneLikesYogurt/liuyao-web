@@ -98,7 +98,6 @@ import * as THREE from "./vendor/three.module.js";
     recordFilter: "all",
     recordSearch: "",
     logoIntroPending: true,
-    slipOpen: false,
     resumePrompt: hasIncompleteDraft,
     undoLine: null,
     manualPicker: null,
@@ -478,7 +477,6 @@ import * as THREE from "./vendor/three.module.js";
     };
     state.resumePrompt = false;
     state.undoLine = null;
-    state.slipOpen = false;
     state.manualPicker = null;
     state.summaryOpen = false;
     saveDraft();
@@ -532,7 +530,7 @@ import * as THREE from "./vendor/three.module.js";
           <div class="top-nav__inner">
             <a class="brand" href="#/cast" data-action="enter-cast" aria-label="三钱六掷首页">
               ${logoMark()}
-              <span class="brand__text"><span class="brand__name">三钱六掷</span><span class="brand__desc">六爻纳甲</span></span>
+              <span class="brand__text"><span class="brand__name">三钱六掷</span><span class="brand__desc">天机六爻</span></span>
             </a>
             <nav class="top-nav__links" aria-label="一级导航">
               ${navLink("cast", "起卦", active)}
@@ -579,43 +577,26 @@ import * as THREE from "./vendor/three.module.js";
     return `<span class="yao-symbol ${yin ? "is-yin" : "is-yang"} ${empty ? "is-empty" : ""}">${yin ? '<i class="yao-bar"></i><i class="yao-bar"></i>' : '<i class="yao-bar"></i>'}</span>`;
   }
 
-  function castPreview() {
-    const source = state.cast.method === "manual" ? state.cast.manualLines.map((v) => v === "" ? null : Number(v)) : state.cast.lines;
-    const count = source.filter((v) => v !== null).length;
-    const rows = [...lineNames].reverse().map((name, reversedIndex) => {
-      const index = 5 - reversedIndex;
-      const value = source[index];
+  function ritualProgress(count) {
+    return [...lineNames].reverse().map((name, reversedIndex) => {
+      const index = lineNames.length - 1 - reversedIndex;
+      const value = state.cast.lines[index];
       const info = value === null ? null : lineTypes[value];
-      const isNew = state.cast.newest === index;
-      return `<div class="yao-row ${isNew ? "is-new" : ""}" style="--row-index:${reversedIndex}" aria-label="${name}${info ? `，${info.label}` : "，未得"}">
-        <span class="yao-index">${name}</span>
-        ${renderYaoSymbol(value, value === null)}
-        <span class="yao-mark ${info?.moving ? "yao-mark--moving" : ""}">${info ? `${info.label}${info.moving ? " · 动" : ""}` : "未得"}</span>
+      const current = index === count;
+      const label = info ? `${info.label}${info.moving ? " · 动" : ""}` : "未得";
+      return `<div class="ritual-step ${info ? "is-complete" : current ? "is-current" : ""}" ${current ? 'aria-current="step"' : ""} data-cast-line="${index}">
+        ${renderYaoSymbol(value, !info)}
+        <span class="yao-mark ${info?.moving ? "yao-mark--moving" : ""}">${label}</span>
+        <span class="ritual-step__dot" aria-hidden="true"></span>
+        <em aria-label="${name}">${name.replace("爻", "")}</em>
       </div>`;
     }).join("");
-    return `<section class="cast-preview observation-slip ${state.slipOpen ? "is-open" : ""}" aria-labelledby="preview-title">
-      <button class="observation-slip__handle" type="button" data-action="toggle-slip" aria-expanded="${state.slipOpen}" aria-controls="observation-slip-body">
-        <span class="observation-slip__label"><b>六爻记录</b><small>${count === 0 ? "待起初爻" : count === 6 ? "六爻既成" : `${lineNames[count - 1]}已定`}</small></span>
-        <span class="observation-slip__count">${count.toString().padStart(2, "0")} / 06</span>
-        <span class="observation-slip__chevron" aria-hidden="true">${icon("chevronDown")}</span>
-      </button>
-      <div class="observation-slip__body" id="observation-slip-body">
-        <div class="observation-slip__head"><div><p class="page-kicker">Casting record</p><h2 class="section-title" id="preview-title">六爻次第</h2></div><span class="preview-head__meta">自下而上</span></div>
-        <div class="yao-list">${rows}</div>
-        <div class="preview-foot"><span>${count === 6 ? "卦象已定，可以观卦" : "每一掷，归一爻"}</span><strong class="hex-name">${count === 6 ? "水雷屯 · 之 · 地雷复" : "待成卦"}</strong></div>
-      </div>
-    </section>`;
-  }
-
-  function ritualProgress(count, complete) {
-    const labels = ["初", "二", "三", "四", "五", "上"];
-    return labels.map((label, index) => `<span class="ritual-step ${index < count ? "is-complete" : index === count && !complete ? "is-current" : ""}" ${index === count && !complete ? 'aria-current="step"' : ""}><i></i><em>${label}</em></span>`).join("");
   }
 
   function coinStage() {
     const count = state.cast.lines.filter((v) => v !== null).length;
     const complete = count === 6;
-    const progress = ritualProgress(count, complete);
+    const progress = ritualProgress(count);
     const mainLabel = state.cast.tossing ? `${icon("loader")}铜钱落定中` : state.cast.imprinting ? `${icon("sparkles")}爻象归笺` : complete ? `${icon("sparkles")}观卦` : `${icon("coins")}按住摇卦`;
     const currentName = complete ? "既成" : lineNames[count].replace("爻", "");
     return `<section class="cast-workspace ${complete ? "is-complete" : ""}" aria-labelledby="cast-stage-title">
@@ -628,13 +609,13 @@ import * as THREE from "./vendor/three.module.js";
         ${complete ? '<div class="completion-seal" aria-label="成卦">成卦</div>' : ""}
       </div>
       <div class="cast-controls">
-        <div class="ritual-progress" data-cast-progress-steps aria-label="六爻进度，已得 ${count} 爻">${progress}</div>
         <div class="cast-actions">
           ${state.cast.panError ? `<p class="cast-pan-error" role="alert">${escapeHTML(state.cast.panError)}</p>` : ""}
           <button class="button button--wide hold-button ${complete ? "hold-button--observe" : ""} ${state.cast.generating ? "is-loading" : ""}" type="button" data-cast-main-action data-action="${complete ? "generate-reading" : "hold-toss"}" ${state.cast.tossing || state.cast.imprinting || state.cast.generating ? "disabled" : ""}><span class="hold-button__label" data-hold-label>${state.cast.generating ? `${icon("loader")}正在排盘…` : mainLabel}</span><span class="hold-button__meter" aria-hidden="true"></span></button>
           <button class="button button--ghost cast-undo" type="button" data-cast-undo data-action="undo-cast" ${count === 0 || state.cast.tossing || state.cast.imprinting ? "disabled" : ""}>${icon("arrowLeft")}<span>撤回</span></button>
           <button class="button button--ghost cast-restart" type="button" data-action="request-reset-cast" ${count === 0 || state.cast.tossing || state.cast.imprinting ? "disabled" : ""}>${icon("rotate")}<span>重起</span></button>
         </div>
+        <div class="ritual-progress" data-cast-progress-steps aria-label="六爻进度，已得 ${count} 爻">${progress}</div>
       </div>
     </section>`;
   }
@@ -707,7 +688,6 @@ import * as THREE from "./vendor/three.module.js";
       <div class="cast-layout ritual-field">
         <div class="ritual-folio" aria-hidden="true"><span>丙午年</span><b>三钱六掷</b><span>${manual ? `已录 ${String(count).padStart(2, "0")} 爻` : `第 ${String(Math.min(count + 1, 6)).padStart(2, "0")} 次`}</span></div>
         <div class="cast-right ritual-center">${manual ? manualStage() : coinStage()}</div>
-        ${manual ? "" : `<div class="cast-left ritual-slip-wrap">${castPreview()}</div>`}
         <p class="ritual-side-note" aria-hidden="true">${manual ? "自初而上 · 逐爻录入" : "一念既起 · 六爻渐成"}</p>
       </div>
       ${manual ? manualPickerLayer() : ""}
@@ -731,7 +711,7 @@ import * as THREE from "./vendor/three.module.js";
       </div>`;
     }).join("");
     return `<aside class="reading-board" aria-label="排盘结果">
-      <div class="reading-board__title"><div class="reading-board__folio"><span>六爻纳甲</span><i>占位结果</i></div><h2 class="reading-board__question">${escapeHTML(question)}</h2><div class="reading-board__meta"><span>${icon("calendar")} 2026-09-17</span><span>${icon("clock")} 10:28</span><span>农历 八月初七</span></div></div>
+      <div class="reading-board__title"><div class="reading-board__folio"><span>天机六爻</span><i>占位结果</i></div><h2 class="reading-board__question">${escapeHTML(question)}</h2><div class="reading-board__meta"><span>${icon("calendar")} 2026-09-17</span><span>${icon("clock")} 10:28</span><span>农历 八月初七</span></div></div>
       <div class="pillars"><div class="pillar-cell pillar-cell--label">四柱</div><div class="pillar-cell"><strong>丙午</strong><small>年柱</small></div><div class="pillar-cell"><strong>丁酉</strong><small>月柱</small></div><div class="pillar-cell"><strong>壬辰</strong><small>日柱</small></div><div class="pillar-cell"><strong>乙巳</strong><small>时柱</small></div></div>
       <div class="reading-board__scroll"><div class="board-head"><span></span><div class="board-head__hex"><strong>水雷屯</strong><span>坎宫 · 二世</span></div><div class="board-head__hex"><strong>地雷复</strong><span>坤宫 · 一世</span></div></div><div class="board-lines">${boardRows}</div></div>
       <div class="board-foot"><span>旬空：午未</span><span>世：二爻 · 应：五爻</span><span>动爻：上爻</span></div>
@@ -854,7 +834,7 @@ import * as THREE from "./vendor/three.module.js";
     window.setTimeout(() => { if (layer) layer.innerHTML = ""; }, 780);
   }
 
-  function updateCoinCastUI({ updatePreview = false } = {}) {
+  function updateCoinCastUI() {
     const count = state.cast.lines.filter((value) => value !== null).length;
     const complete = count === 6;
     const stage = document.querySelector(".coin-stage");
@@ -884,7 +864,7 @@ import * as THREE from "./vendor/three.module.js";
     const progress = document.querySelector("[data-cast-progress-steps]");
     if (progress) {
       progress.setAttribute("aria-label", `六爻进度，已得 ${count} 爻`);
-      progress.innerHTML = ritualProgress(count, complete);
+      progress.innerHTML = ritualProgress(count);
     }
 
     const mainAction = document.querySelector("[data-cast-main-action]");
@@ -910,15 +890,6 @@ import * as THREE from "./vendor/three.module.js";
     const restart = document.querySelector('[data-action="request-reset-cast"]');
     if (restart) restart.disabled = count === 0 || state.cast.tossing || state.cast.imprinting;
 
-    if (updatePreview) {
-      const preview = document.querySelector(".cast-preview");
-      if (preview) {
-        preview.outerHTML = castPreview();
-        const nextPreview = document.querySelector(".cast-preview");
-        nextPreview?.classList.add("has-new-result");
-        window.setTimeout(() => nextPreview?.classList.remove("has-new-result"), 920);
-      }
-    }
   }
 
   function showCastImprint(index, result) {
@@ -952,11 +923,10 @@ import * as THREE from "./vendor/three.module.js";
     state.cast.imprinting = false;
     state.cast.coinFaces = ["front", "back", "front"];
     state.undoLine = null;
-    state.slipOpen = false;
     saveDraft();
     closeResetDialog();
     coinScene?.setFaces(state.cast.coinFaces);
-    updateCoinCastUI({ updatePreview: true });
+    updateCoinCastUI();
   }
 
   function undoLastCast() {
@@ -969,7 +939,7 @@ import * as THREE from "./vendor/three.module.js";
     state.cast.lines[index] = null;
     state.cast.newest = -1;
     saveDraft();
-    updateCoinCastUI({ updatePreview: true });
+    updateCoinCastUI();
     showUndoNotice(index);
     undoTimer = window.setTimeout(() => {
       state.undoLine = null;
@@ -986,7 +956,7 @@ import * as THREE from "./vendor/three.module.js";
     state.undoLine = null;
     window.clearTimeout(undoTimer);
     saveDraft();
-    updateCoinCastUI({ updatePreview: true });
+    updateCoinCastUI();
     const region = document.querySelector("#toast-region");
     if (region) region.innerHTML = "";
   }
@@ -1122,7 +1092,7 @@ import * as THREE from "./vendor/three.module.js";
       saveDraft();
       if (state.prefs.haptic && navigator.vibrate) navigator.vibrate(index === 5 ? [20, 35, 25] : 18);
       coinScene?.setFaces(state.cast.coinFaces);
-      updateCoinCastUI({ updatePreview: true });
+      updateCoinCastUI();
       showCastImprint(index, result);
       spawnCoinParticles("settle");
       window.clearTimeout(imprintTimer);
@@ -1200,16 +1170,9 @@ import * as THREE from "./vendor/three.module.js";
       state.cast.lines = [null, null, null, null, null, null];
       state.cast.manualLines = ["", "", "", "", "", ""];
       state.cast.newest = -1;
-      state.slipOpen = false;
       saveDraft();
       render();
       requestAnimationFrame(() => document.querySelector("[data-cast-question]")?.focus());
-    }
-    if (action === "toggle-slip") {
-      state.slipOpen = !state.slipOpen;
-      const slip = target.closest(".observation-slip");
-      slip?.classList.toggle("is-open", state.slipOpen);
-      target.setAttribute("aria-expanded", String(state.slipOpen));
     }
     if (action === "edit-intention") {
       if (castIsComplete()) {
@@ -1328,10 +1291,13 @@ import * as THREE from "./vendor/three.module.js";
     finishHold(false);
   });
 
-  document.addEventListener("pointercancel", (event) => {
+  function cancelPointerHold(event) {
     if (!holdState || holdState.pointerId !== event.pointerId) return;
     finishHold(true);
-  });
+  }
+
+  document.addEventListener("pointercancel", cancelPointerHold);
+  document.addEventListener("lostpointercapture", cancelPointerHold);
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
@@ -1359,9 +1325,12 @@ import * as THREE from "./vendor/three.module.js";
     finishHold(false);
   });
 
-  document.addEventListener("contextmenu", (event) => {
+  function preventNativeHoldMenu(event) {
     if (event.target.closest?.('[data-action="hold-toss"], [data-cast-surface]')) event.preventDefault();
-  });
+  }
+
+  document.addEventListener("contextmenu", preventNativeHoldMenu);
+  document.addEventListener("selectstart", preventNativeHoldMenu);
 
   let renderedRoute = currentRoute();
   window.addEventListener("hashchange", () => {
