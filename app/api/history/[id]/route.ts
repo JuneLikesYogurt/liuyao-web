@@ -25,8 +25,9 @@ async function authHeaders(req: Request): Promise<Headers> {
 }
 
 function parseLiuyaoId(raw: string): number | null {
-  const id = Number.parseInt(raw, 10);
-  return Number.isFinite(id) && id > 0 ? id : null;
+  if (!/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  return id > 0 && id <= 2147483647 ? id : null;
 }
 
 /** 代理后端 `PATCH /history/{liuyaoId}`。 */

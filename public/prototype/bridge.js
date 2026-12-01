@@ -2,6 +2,22 @@ const READING_KEY = "guanyao-ui-latest-reading-v1";
 const DRAFT_KEY = "guanyao-ui-draft-v1";
 const SERVER_ID_KEY = "guanyao-ui-latest-server-id";
 
+function readAuthToken() {
+  const match = document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("token="));
+  if (match) {
+    const raw = match.slice("token=".length);
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  }
+  return localStorage.getItem("token");
+}
+
 function readCompletedCast() {
   try {
     const latest = JSON.parse(localStorage.getItem(READING_KEY) || "null");
@@ -13,7 +29,7 @@ function readCompletedCast() {
     if (!draft || !Array.isArray(draft.lines) || draft.lines.length !== 6) return null;
     if (draft.lines.some((line) => line == null || line === "")) return null;
     return {
-      question: draft.question || "未命名卦例",
+      question: draft.question ?? "",
       dateTime: draft.dateTime || "",
       lines: draft.lines.map(Number)
     };
@@ -22,16 +38,16 @@ function readCompletedCast() {
   }
 }
 
-function normalizeCastDate(value) {
-  const raw = String(value || "").trim().replace("T", " ");
-  if (!raw) return "";
-  return raw.length === 16 ? `${raw}:00` : raw;
+function currentCastDate() {
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 }
 
 async function persistCast() {
   const reading = readCompletedCast();
   if (!reading) throw new Error("尚未取得完整六爻");
-  const token = localStorage.getItem("token");
+  const token = readAuthToken();
   if (!token) {
     top.location.assign("/login?next=%2F");
     return null;
@@ -44,8 +60,8 @@ async function persistCast() {
       Authorization: `Bearer ${token}`
     },
     body: JSON.stringify({
-      title: reading.question || "未命名卦例",
-      date: normalizeCastDate(reading.dateTime),
+      title: reading.question ?? "",
+      date: currentCastDate(),
       result: reading.lines.slice().reverse().join("")
     })
   });
@@ -80,38 +96,31 @@ new MutationObserver(updateRealIdentity).observe(document.body, {
 });
 updateRealIdentity();
 
-document.addEventListener("click", (event) => {
-  const anchor = event.target.closest?.("a[href]");
-  const href = anchor?.getAttribute("href");
-  const realPath = href === "#/readings" ? "/history" : href === "#/me" ? "/me" : null;
-  if (realPath) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    top.location.assign(realPath);
-    return;
-  }
-
-  const trigger = event.target.closest?.('[data-action="open-full-reading"]');
-  if (!trigger) return;
-
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  if (trigger.disabled) return;
-
-  const original = trigger.innerHTML;
-  trigger.disabled = true;
-  trigger.textContent = "正在排盘…";
+function startReading() {
+  const trigger = document.querySelector("[data-cast-main-action], [data-manual-submit]");
+  if (trigger) trigger.disabled = true;
 
   void persistCast()
     .then((id) => {
       if (id) top.location.assign(`/result?liuyao_id=${encodeURIComponent(id)}`);
     })
-    .catch((error) => {
+      .catch((error) => {
       console.error(error);
-      trigger.textContent = error instanceof Error ? error.message : "排盘失败，请重试";
-      window.setTimeout(() => {
-        trigger.disabled = false;
-        trigger.innerHTML = original;
-      }, 2400);
+      const message = error instanceof Error ? error.message : "排盘失败，请重试";
+      document.dispatchEvent(new CustomEvent("guanyao:reading-failed", { detail: message }));
     });
+}
+
+document.addEventListener("guanyao:open-reading", () => {
+  startReading();
+});
+
+document.addEventListener("click", (event) => {
+  const anchor = event.target.closest?.("a[href]");
+  const href = anchor?.getAttribute("href");
+  const realPath = href === "#/readings" ? "/history" : href === "#/me" ? "/me" : null;
+  if (!realPath) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  top.location.assign(realPath);
 }, true);

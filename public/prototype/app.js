@@ -98,7 +98,6 @@ import * as THREE from "./vendor/three.module.js";
     recordFilter: "all",
     recordSearch: "",
     logoIntroPending: true,
-    slipOpen: false,
     resumePrompt: hasIncompleteDraft,
     undoLine: null,
     manualPicker: null,
@@ -413,13 +412,7 @@ import * as THREE from "./vendor/three.module.js";
     }
   }
 
-  const records = [
-    { id: "demo", question: "今年下半年的项目推进是否顺利？", hex: "水雷屯 → 地雷复", date: "2026-09-17 10:28", method: "铜钱摇卦", status: "待反馈" },
-    { id: "career", question: "近期工作方向应当如何取舍？", hex: "风山渐 → 风火家人", date: "2026-09-12 21:16", method: "手动录入", status: "已反馈" },
-    { id: "journey", question: "十月出行计划是否适宜？", hex: "泽水困 → 雷水解", date: "2026-09-02 08:42", method: "铜钱摇卦", status: "未反馈" },
-    { id: "study", question: "本阶段学习安排如何调整？", hex: "山水蒙 → 山风蛊", date: "2026-08-26 19:05", method: "铜钱摇卦", status: "已反馈" },
-    { id: "cooperate", question: "这次合作能否按计划落地？", hex: "火泽睽 → 天泽履", date: "2026-08-18 14:33", method: "手动录入", status: "待反馈" },
-  ];
+  const records = [];
 
   const lineNames = ["初爻", "二爻", "三爻", "四爻", "五爻", "上爻"];
   const beasts = ["青龙", "朱雀", "勾陈", "腾蛇", "白虎", "玄武"];
@@ -429,6 +422,14 @@ import * as THREE from "./vendor/three.module.js";
     2: { label: "少阴", yin: true, moving: false },
     3: { label: "老阳", yin: false, moving: true },
   };
+
+  function movingMark(type) {
+    const info = lineTypes[Number(type)];
+    if (!info?.moving) return "";
+    const symbol = info.yin ? "×" : "○";
+    const title = info.yin ? "阴变阳" : "阳变阴";
+    return `<span class="manual-moving-mark" title="${title}">${symbol}</span>`;
+  }
 
   const demoBen = [1, 2, 1, 2, 2, 0];
   const demoBian = [1, 2, 1, 2, 2, 1];
@@ -476,7 +477,6 @@ import * as THREE from "./vendor/three.module.js";
     };
     state.resumePrompt = false;
     state.undoLine = null;
-    state.slipOpen = false;
     state.manualPicker = null;
     state.summaryOpen = false;
     saveDraft();
@@ -530,7 +530,7 @@ import * as THREE from "./vendor/three.module.js";
           <div class="top-nav__inner">
             <a class="brand" href="#/cast" data-action="enter-cast" aria-label="三钱六掷首页">
               ${logoMark()}
-              <span class="brand__text"><span class="brand__name">三钱六掷</span><span class="brand__desc">六爻排盘</span></span>
+              <span class="brand__text"><span class="brand__name">三钱六掷</span><span class="brand__desc">天机六爻</span></span>
             </a>
             <nav class="top-nav__links" aria-label="一级导航">
               ${navLink("cast", "起卦", active)}
@@ -577,43 +577,26 @@ import * as THREE from "./vendor/three.module.js";
     return `<span class="yao-symbol ${yin ? "is-yin" : "is-yang"} ${empty ? "is-empty" : ""}">${yin ? '<i class="yao-bar"></i><i class="yao-bar"></i>' : '<i class="yao-bar"></i>'}</span>`;
   }
 
-  function castPreview() {
-    const source = state.cast.method === "manual" ? state.cast.manualLines.map((v) => v === "" ? null : Number(v)) : state.cast.lines;
-    const count = source.filter((v) => v !== null).length;
-    const rows = [...lineNames].reverse().map((name, reversedIndex) => {
-      const index = 5 - reversedIndex;
-      const value = source[index];
+  function ritualProgress(count) {
+    return [...lineNames].reverse().map((name, reversedIndex) => {
+      const index = lineNames.length - 1 - reversedIndex;
+      const value = state.cast.lines[index];
       const info = value === null ? null : lineTypes[value];
-      const isNew = state.cast.newest === index;
-      return `<div class="yao-row ${isNew ? "is-new" : ""}" style="--row-index:${reversedIndex}" aria-label="${name}${info ? `，${info.label}` : "，未得"}">
-        <span class="yao-index">${name}</span>
-        ${renderYaoSymbol(value, value === null)}
-        <span class="yao-mark ${info?.moving ? "yao-mark--moving" : ""}">${info ? `${info.label}${info.moving ? " · 动" : ""}` : "未得"}</span>
+      const current = index === count;
+      const label = info ? `${info.label}${info.moving ? " · 动" : ""}` : "未得";
+      return `<div class="ritual-step ${info ? "is-complete" : current ? "is-current" : ""}" ${current ? 'aria-current="step"' : ""} data-cast-line="${index}">
+        ${renderYaoSymbol(value, !info)}
+        <span class="yao-mark ${info?.moving ? "yao-mark--moving" : ""}">${label}</span>
+        <span class="ritual-step__dot" aria-hidden="true"></span>
+        <em aria-label="${name}">${name.replace("爻", "")}</em>
       </div>`;
     }).join("");
-    return `<section class="cast-preview observation-slip ${state.slipOpen ? "is-open" : ""}" aria-labelledby="preview-title">
-      <button class="observation-slip__handle" type="button" data-action="toggle-slip" aria-expanded="${state.slipOpen}" aria-controls="observation-slip-body">
-        <span class="observation-slip__label"><b>六爻记录</b><small>${count === 0 ? "待起初爻" : count === 6 ? "六爻既成" : `${lineNames[count - 1]}已定`}</small></span>
-        <span class="observation-slip__count">${count.toString().padStart(2, "0")} / 06</span>
-        <span class="observation-slip__chevron" aria-hidden="true">${icon("chevronDown")}</span>
-      </button>
-      <div class="observation-slip__body" id="observation-slip-body">
-        <div class="observation-slip__head"><div><p class="page-kicker">Casting record</p><h2 class="section-title" id="preview-title">六爻次第</h2></div><span class="preview-head__meta">自下而上</span></div>
-        <div class="yao-list">${rows}</div>
-        <div class="preview-foot"><span>${count === 6 ? "卦象已定，可以观卦" : "每一掷，归一爻"}</span><strong class="hex-name">${count === 6 ? "水雷屯 · 之 · 地雷复" : "待成卦"}</strong></div>
-      </div>
-    </section>`;
-  }
-
-  function ritualProgress(count, complete) {
-    const labels = ["初", "二", "三", "四", "五", "上"];
-    return labels.map((label, index) => `<span class="ritual-step ${index < count ? "is-complete" : index === count && !complete ? "is-current" : ""}" ${index === count && !complete ? 'aria-current="step"' : ""}><i></i><em>${label}</em></span>`).join("");
   }
 
   function coinStage() {
     const count = state.cast.lines.filter((v) => v !== null).length;
     const complete = count === 6;
-    const progress = ritualProgress(count, complete);
+    const progress = ritualProgress(count);
     const mainLabel = state.cast.tossing ? `${icon("loader")}铜钱落定中` : state.cast.imprinting ? `${icon("sparkles")}爻象归笺` : complete ? `${icon("sparkles")}观卦` : `${icon("coins")}按住摇卦`;
     const currentName = complete ? "既成" : lineNames[count].replace("爻", "");
     return `<section class="cast-workspace ${complete ? "is-complete" : ""}" aria-labelledby="cast-stage-title">
@@ -626,12 +609,13 @@ import * as THREE from "./vendor/three.module.js";
         ${complete ? '<div class="completion-seal" aria-label="成卦">成卦</div>' : ""}
       </div>
       <div class="cast-controls">
-        <div class="ritual-progress" data-cast-progress-steps aria-label="六爻进度，已得 ${count} 爻">${progress}</div>
         <div class="cast-actions">
-          <button class="button button--wide hold-button ${complete ? "hold-button--observe" : ""} ${state.cast.generating ? "is-loading" : ""}" type="button" data-cast-main-action data-action="${complete ? "generate-reading" : "hold-toss"}" ${state.cast.tossing || state.cast.imprinting || state.cast.generating ? "disabled" : ""}><span class="hold-button__label" data-hold-label>${state.cast.generating ? `${icon("loader")}正在生成` : mainLabel}</span><span class="hold-button__meter" aria-hidden="true"></span></button>
+          ${state.cast.panError ? `<p class="cast-pan-error" role="alert">${escapeHTML(state.cast.panError)}</p>` : ""}
+          <button class="button button--wide hold-button ${complete ? "hold-button--observe" : ""} ${state.cast.generating ? "is-loading" : ""}" type="button" data-cast-main-action data-action="${complete ? "generate-reading" : "hold-toss"}" ${state.cast.tossing || state.cast.imprinting || state.cast.generating ? "disabled" : ""}><span class="hold-button__label" data-hold-label>${state.cast.generating ? `${icon("loader")}正在排盘…` : mainLabel}</span><span class="hold-button__meter" aria-hidden="true"></span></button>
           <button class="button button--ghost cast-undo" type="button" data-cast-undo data-action="undo-cast" ${count === 0 || state.cast.tossing || state.cast.imprinting ? "disabled" : ""}>${icon("arrowLeft")}<span>撤回</span></button>
           <button class="button button--ghost cast-restart" type="button" data-action="request-reset-cast" ${count === 0 || state.cast.tossing || state.cast.imprinting ? "disabled" : ""}>${icon("rotate")}<span>重起</span></button>
         </div>
+        <div class="ritual-progress" data-cast-progress-steps aria-label="六爻进度，已得 ${count} 爻">${progress}</div>
       </div>
     </section>`;
   }
@@ -639,16 +623,17 @@ import * as THREE from "./vendor/three.module.js";
   function manualStage() {
     const complete = state.cast.manualLines.every((value) => value !== "");
     const completedCount = state.cast.manualLines.filter((value) => value !== "").length;
-    const rows = lineNames.map((name, index) => {
+    const rows = [...lineNames].reverse().map((name) => {
+      const index = lineNames.indexOf(name);
       const value = state.cast.manualLines[index];
-      const choice = value === "" ? `<span class="manual-choice__empty">选择爻象</span>${icon("chevronDown")}` : `${renderYaoSymbol(Number(value))}<span class="manual-choice__name">${lineTypes[Number(value)].label}${lineTypes[Number(value)].moving ? " · 动" : ""}</span>${icon("chevronDown")}`;
+      const choice = value === "" ? `<span class="manual-choice__empty">选择爻象</span>${icon("chevronDown")}` : `<span class="manual-choice__line">${renderYaoSymbol(Number(value))}${movingMark(value)}</span><span class="manual-choice__name">${lineTypes[Number(value)].label}</span>${icon("chevronDown")}`;
       return `<div class="manual-row ${value !== "" ? "is-filled" : ""}" data-manual-row="${index}"><span class="manual-row__index">${String(index + 1).padStart(2, "0")}</span><span class="manual-row__label">${name}</span><button class="manual-choice" type="button" data-action="open-manual-picker" data-index="${index}" aria-label="选择${name}爻象">${choice}</button></div>`;
     }).join("");
     return `<section class="manual-workspace" aria-labelledby="manual-title">
       <header class="manual-ledger__head"><div><p class="page-kicker">录爻册</p><h2 class="section-title" id="manual-title">手动录入</h2><p class="section-subtitle">已有卦象时，由初爻起，自下而上依次录入</p></div><div class="manual-count" aria-label="已录入 ${completedCount} 爻"><strong data-manual-count>${String(completedCount).padStart(2, "0")}</strong><span>/ 06</span></div></header>
       <label class="manual-date" for="cast-datetime"><span>起卦时间</span><input class="manual-control manual-date__input" id="cast-datetime" data-cast-datetime type="datetime-local" value="${escapeHTML(state.cast.dateTime)}"></label>
       <div class="manual-grid" aria-label="六爻录入">${rows}</div>
-      <footer class="manual-actions"><p>六爻录毕，方可观卦</p><div><button class="button button--gold ${state.cast.generating ? "is-loading" : ""}" type="button" data-manual-submit data-action="generate-manual" ${!complete || state.cast.generating ? "disabled" : ""}>${state.cast.generating ? `${icon("loader")}正在生成` : `${icon("sparkles")}录毕观卦`}</button><button class="button button--ghost" type="button" data-action="reset-manual">${icon("rotate")}<span>清空</span></button></div></footer>
+      <footer class="manual-actions">${state.cast.panError ? `<p class="cast-pan-error" role="alert">${escapeHTML(state.cast.panError)}</p>` : ""}<p>六爻录毕，方可观卦</p><div><button class="button button--gold ${state.cast.generating ? "is-loading" : ""}" type="button" data-manual-submit data-action="generate-manual" ${!complete || state.cast.generating ? "disabled" : ""}>${state.cast.generating ? `${icon("loader")}正在排盘…` : `${icon("sparkles")}录毕观卦`}</button><button class="button button--ghost" type="button" data-action="reset-manual">${icon("rotate")}<span>清空</span></button></div></footer>
     </section>`;
   }
 
@@ -662,7 +647,7 @@ import * as THREE from "./vendor/three.module.js";
     ];
     return `<div class="ritual-dialog-layer manual-picker-layer" data-manual-picker-layer><div class="manual-picker" role="dialog" aria-modal="true" aria-labelledby="manual-picker-title">
       <header><div><p class="page-kicker">${lineNames[state.manualPicker]}</p><h2 id="manual-picker-title">选择爻象</h2></div><button class="icon-button" type="button" data-action="close-manual-picker" aria-label="关闭">${icon("x")}</button></header>
-      <div class="manual-picker__options">${options.map(([value, label, coins]) => `<button class="manual-symbol-option" type="button" data-action="choose-manual-line" data-value="${value}" aria-pressed="${String(state.cast.manualLines[state.manualPicker]) === String(value)}">${renderYaoSymbol(value)}<span><strong>${label}${lineTypes[value].moving ? " · 动" : ""}</strong><small>${coins}</small></span></button>`).join("")}</div>
+      <div class="manual-picker__options">${options.map(([value, label, coins]) => `<button class="manual-symbol-option" type="button" data-action="choose-manual-line" data-value="${value}" aria-pressed="${String(state.cast.manualLines[state.manualPicker]) === String(value)}"><span class="manual-choice__line">${renderYaoSymbol(value)}${movingMark(value)}</span><span><strong>${label}</strong><small>${coins}</small></span></button>`).join("")}</div>
     </div></div>`;
   }
 
@@ -682,7 +667,7 @@ import * as THREE from "./vendor/three.module.js";
       <section class="intention" aria-labelledby="cast-entry-title">
         <div class="intention__brand">${logoMark(`brand-mark--ritual ${animateLogo}`)}<p class="page-kicker">三枚钱 · 六次掷</p><h1 class="intention__title" id="cast-entry-title"><span>三钱</span><span>六掷</span></h1><p class="intention__subtitle">心有所问，掷钱成卦</p></div>
         <div class="intention__form" data-intention-form>${resume}
-          <label class="intention__field" for="question"><span class="intention__field-label"><b>所问之事</b><small>限八十字</small></span><textarea id="question" data-cast-question maxlength="80" rows="2" placeholder="例如：这次合作能否在十月顺利落地？">${escapeHTML(state.cast.question)}</textarea></label>
+          <label class="intention__field" for="question"><span class="intention__field-label"><b>所问之事</b><small>限八十字</small></span><textarea id="question" data-cast-question maxlength="80" rows="2">${escapeHTML(state.cast.question)}</textarea></label>
           <p class="intention__help" data-intention-help>一卦一事，问题具体更便于日后回看。</p>
           <div class="intention__actions">
             <button class="button button--gold intention__primary" type="button" data-action="begin-cast">${icon("coins")}开始起卦</button>
@@ -699,36 +684,21 @@ import * as THREE from "./vendor/three.module.js";
     const manual = state.cast.method === "manual";
     const count = manual ? state.cast.manualLines.filter((line) => line !== "").length : state.cast.lines.filter((line) => line !== null).length;
     return `<div class="page cast-session ritual-page ${manual ? "is-manual" : "is-coins"}">
-      <header class="cast-session__head ritual-masthead"><div><p class="page-kicker">所问之事</p><h1>${escapeHTML(state.cast.question)}</h1></div><button class="button button--ghost" type="button" data-action="edit-intention">${icon("arrowLeft")}重写所问</button></header>
+      <header class="cast-session__head ritual-masthead"><div><p class="page-kicker">所问之事</p>${state.cast.question ? `<h1>${escapeHTML(state.cast.question)}</h1>` : ""}</div><button class="button button--ghost" type="button" data-action="edit-intention">${icon("arrowLeft")}重写所问</button></header>
       <div class="cast-layout ritual-field">
         <div class="ritual-folio" aria-hidden="true"><span>丙午年</span><b>三钱六掷</b><span>${manual ? `已录 ${String(count).padStart(2, "0")} 爻` : `第 ${String(Math.min(count + 1, 6)).padStart(2, "0")} 次`}</span></div>
         <div class="cast-right ritual-center">${manual ? manualStage() : coinStage()}</div>
-        ${manual ? "" : `<div class="cast-left ritual-slip-wrap">${castPreview()}</div>`}
         <p class="ritual-side-note" aria-hidden="true">${manual ? "自初而上 · 逐爻录入" : "一念既起 · 六爻渐成"}</p>
       </div>
       ${manual ? manualPickerLayer() : ""}
-      ${state.summaryOpen ? castSummaryLayer() : ""}
       ${manual ? "" : `<div class="ritual-dialog-layer" data-reset-dialog hidden><div class="ritual-dialog" role="alertdialog" aria-modal="true" aria-labelledby="reset-dialog-title" aria-describedby="reset-dialog-copy"><button class="icon-button ritual-dialog__close" type="button" data-action="cancel-reset-cast" aria-label="关闭">${icon("x")}</button><span class="ritual-dialog__seal" aria-hidden="true">重起</span><p class="page-kicker">重起一卦</p><h2 id="reset-dialog-title">要舍去这一卦吗？</h2><p id="reset-dialog-copy" data-reset-copy>当前已得 ${count} 爻。清空后需要重新投掷，本次所问仍会保留。</p><div class="ritual-dialog__actions"><button class="button button--danger" type="button" data-action="confirm-reset-cast">舍去本卦</button><button class="button button--ghost" type="button" data-action="cancel-reset-cast">继续观卦</button></div></div></div>`}
       ${manual ? `<div class="ritual-dialog-layer" data-manual-reset-dialog hidden><div class="ritual-dialog" role="alertdialog" aria-modal="true" aria-labelledby="manual-reset-title"><button class="icon-button ritual-dialog__close" type="button" data-action="cancel-reset-manual" aria-label="关闭">${icon("x")}</button><span class="ritual-dialog__seal" aria-hidden="true">清册</span><p class="page-kicker">清空录爻册</p><h2 id="manual-reset-title">要舍去已录六爻吗？</h2><p>当前已录 ${count} 爻。清空后需要从初爻重新选择。</p><div class="ritual-dialog__actions"><button class="button button--danger" type="button" data-action="confirm-reset-manual">舍去记录</button><button class="button button--ghost" type="button" data-action="cancel-reset-manual">继续录入</button></div></div></div>` : ""}
     </div>`;
   }
 
-  function castSummaryLayer() {
-    const lines = state.cast.lines.every((value) => value !== null) ? state.cast.lines : demoBen;
-    const moving = lines.map((value, index) => lineTypes[value].moving ? lineNames[index] : "").filter(Boolean);
-    return `<div class="ritual-dialog-layer cast-summary-layer"><section class="cast-summary" role="dialog" aria-modal="true" aria-labelledby="cast-summary-title">
-      <button class="icon-button cast-summary__close" type="button" data-action="close-cast-summary" aria-label="返回起卦页">${icon("x")}</button>
-      <div class="cast-summary__seal" aria-hidden="true">成卦</div><p class="page-kicker">六爻既成</p><h2 id="cast-summary-title">先观其象，再读其意</h2>
-      <p class="cast-summary__question">${escapeHTML(state.cast.question || "本次所问之事")}</p>
-      <div class="cast-summary__hexagrams"><div><span>本卦</span><strong>水雷屯</strong><small>坎宫 · 二世</small></div><i aria-hidden="true">之</i><div><span>变卦</span><strong>地雷复</strong><small>坤宫 · 一世</small></div></div>
-      <dl class="cast-summary__meta"><div><dt>动爻</dt><dd>${moving.length ? moving.join("、") : "无动爻"}</dd></div><div><dt>起卦时间</dt><dd>${escapeHTML(state.cast.dateTime.replace("T", " "))}</dd></div></dl>
-      <div class="cast-summary__actions"><button class="button button--ink" type="button" data-action="open-full-reading">展开排盘 ${icon("arrowRight")}</button><button class="button button--ghost" type="button" data-action="close-cast-summary">再看一眼铜钱</button></div>
-    </section></div>`;
-  }
-
   function readingBoard(id) {
     const newest = currentReading();
-    const question = id === "new" ? newest.question : (records.find((item) => item.id === id)?.question || records[0].question);
+    const question = id === "new" ? newest.question : (records.find((item) => item.id === id)?.question || "");
     const lines = id === "new" ? newest.lines : demoBen;
     const boardRows = [...lineNames].reverse().map((_, reversedIndex) => {
       const index = 5 - reversedIndex;
@@ -741,7 +711,7 @@ import * as THREE from "./vendor/three.module.js";
       </div>`;
     }).join("");
     return `<aside class="reading-board" aria-label="排盘结果">
-      <div class="reading-board__title"><div class="reading-board__folio"><span>六爻排盘</span><i>占位结果</i></div><h2 class="reading-board__question">${escapeHTML(question)}</h2><div class="reading-board__meta"><span>${icon("calendar")} 2026-09-17</span><span>${icon("clock")} 10:28</span><span>农历 八月初七</span></div></div>
+      <div class="reading-board__title"><div class="reading-board__folio"><span>天机六爻</span><i>占位结果</i></div><h2 class="reading-board__question">${escapeHTML(question)}</h2><div class="reading-board__meta"><span>${icon("calendar")} 2026-09-17</span><span>${icon("clock")} 10:28</span><span>农历 八月初七</span></div></div>
       <div class="pillars"><div class="pillar-cell pillar-cell--label">四柱</div><div class="pillar-cell"><strong>丙午</strong><small>年柱</small></div><div class="pillar-cell"><strong>丁酉</strong><small>月柱</small></div><div class="pillar-cell"><strong>壬辰</strong><small>日柱</small></div><div class="pillar-cell"><strong>乙巳</strong><small>时柱</small></div></div>
       <div class="reading-board__scroll"><div class="board-head"><span></span><div class="board-head__hex"><strong>水雷屯</strong><span>坎宫 · 二世</span></div><div class="board-head__hex"><strong>地雷复</strong><span>坤宫 · 一世</span></div></div><div class="board-lines">${boardRows}</div></div>
       <div class="board-foot"><span>旬空：午未</span><span>世：二爻 · 应：五爻</span><span>动爻：上爻</span></div>
@@ -772,7 +742,7 @@ import * as THREE from "./vendor/three.module.js";
 
   function detailPage(id) {
     const newest = currentReading();
-    const question = id === "new" ? newest.question : (records.find((item) => item.id === id)?.question || records[0].question);
+    const question = id === "new" ? newest.question : (records.find((item) => item.id === id)?.question || "");
     const lines = id === "new" ? newest.lines : demoBen;
     const moving = lines.map((value, index) => lineTypes[value].moving ? lineNames[index] : "").filter(Boolean);
     const primaryHex = [...lines].reverse().map((value) => renderYaoSymbol(value)).join("");
@@ -787,18 +757,13 @@ import * as THREE from "./vendor/three.module.js";
             <div class="moving-note"><span>动爻</span><strong>${moving.length ? moving.join("、") : "无动爻"}</strong><p>动而有变，先观本卦之势，再看变卦所归。</p></div>
           </section>
           <section class="detail-section" id="analysis" data-detail-section><div class="detail-section__head"><div><p class="page-kicker">卦意解读</p><h2 class="section-title">由象入意</h2></div><span class="section-stamp">排盘已完成</span></div>
-            <p class="content-lead">此处为首版界面占位解读。主卦水雷屯，象征事物初生阶段秩序未定；变卦地雷复，提示回到关键基础、逐步恢复节奏。</p>
-            <div class="analysis-note"><strong>阅读提示：</strong> 专业断卦内容将在后续接入真实数据。当前文案只用于验证信息层级、阅读密度与响应式排版。</div>
             <div class="subsection"><h3>用神与关系</h3><p>选择不同用神，可在此更新六亲关系、高亮爻位和对应分析。</p><div class="yongshen-picker" role="group" aria-label="用神选择">${["妻财", "官鬼", "父母", "子孙", "兄弟"].map((name) => `<button class="pill pill--button" data-action="select-yongshen" data-value="${name}" aria-pressed="${state.yongshen === name}">${name}</button>`).join("")}</div><div class="relation-grid"><div class="relation-item"><span>当前用神</span><strong data-yongshen-label>${state.yongshen} · 辰土</strong></div><div class="relation-item"><span>世应关系</span><strong>世克应 · 占位</strong></div><div class="relation-item"><span>旺衰状态</span><strong>得月扶 · 占位</strong></div></div></div>
-            <div class="subsection"><h3>核心判断</h3><p>前期容易出现方向反复或协同成本，重点不在快速扩张，而在厘清次序、回到可验证的小步推进。此区域后续可接入正式术语和详细论证。</p></div>
           </section>
           <section class="detail-section" id="trend" data-detail-section><div class="detail-section__head trend-section-head"><div><p class="page-kicker">时势</p><h2 class="section-title">日月地支趋势</h2></div><div class="segmented" role="group" aria-label="趋势视图"><button class="segmented__item" data-action="trend-view" data-value="heat" aria-pressed="true">${icon("grid")}热力图</button><button class="segmented__item" data-action="trend-view" data-value="chart" aria-pressed="false">${icon("chart")}折线图</button></div></div>
             <div class="trend-shell"><div class="trend-viewport"><div class="trend-track"><div class="trend-panel">${heatmap()}</div><div class="trend-panel">${lineChart()}</div></div></div><div class="trend-position" aria-hidden="true"><i class="is-current"></i><i></i></div></div>
-            <div class="trend-summary"><div class="trend-summary__item"><span>近期</span><strong>先缓后稳 · 占位</strong></div><div class="trend-summary__item"><span>转折</span><strong>申酉月 · 占位</strong></div><div class="trend-summary__item"><span>提示</span><strong>以稳为先 · 占位</strong></div></div>
           </section>
           <section class="detail-section" id="feedback" data-detail-section><div class="detail-section__head"><div><p class="page-kicker">事后记</p><h2 class="section-title">反馈与回看</h2><p class="section-subtitle">反馈与起卦分析分开记录，方便未来回看。</p></div></div>
-            <p>这次分析对你后续验证是否有帮助？</p><div class="feedback-choices" role="group" aria-label="反馈选择"><button class="choice" data-action="feedback-choice" data-value="helpful" aria-pressed="false">${icon("thumbsUp")}有帮助</button><button class="choice" data-action="feedback-choice" data-value="unhelpful" aria-pressed="false">${icon("thumbsDown")}不太符合</button></div>
-            <label class="field-wrap"><span class="field-label">补充记录（可选）</span><textarea class="field" id="feedback-text" placeholder="事情后来如何发展？写下关键节点，便于未来复盘。"></textarea></label><div class="feedback-actions"><button class="button" type="button" data-action="save-feedback">${icon("check")}保存反馈</button></div>
+            <label class="field-wrap"><span class="field-label">补充记录（可选）</span><textarea class="field" id="feedback-text"></textarea></label><div class="feedback-actions"><button class="button" type="button" data-action="save-feedback">${icon("check")}保存反馈</button></div>
           </section>
         </article>
       </div>
@@ -869,7 +834,7 @@ import * as THREE from "./vendor/three.module.js";
     window.setTimeout(() => { if (layer) layer.innerHTML = ""; }, 780);
   }
 
-  function updateCoinCastUI({ updatePreview = false } = {}) {
+  function updateCoinCastUI() {
     const count = state.cast.lines.filter((value) => value !== null).length;
     const complete = count === 6;
     const stage = document.querySelector(".coin-stage");
@@ -899,7 +864,7 @@ import * as THREE from "./vendor/three.module.js";
     const progress = document.querySelector("[data-cast-progress-steps]");
     if (progress) {
       progress.setAttribute("aria-label", `六爻进度，已得 ${count} 爻`);
-      progress.innerHTML = ritualProgress(count, complete);
+      progress.innerHTML = ritualProgress(count);
     }
 
     const mainAction = document.querySelector("[data-cast-main-action]");
@@ -925,15 +890,6 @@ import * as THREE from "./vendor/three.module.js";
     const restart = document.querySelector('[data-action="request-reset-cast"]');
     if (restart) restart.disabled = count === 0 || state.cast.tossing || state.cast.imprinting;
 
-    if (updatePreview) {
-      const preview = document.querySelector(".cast-preview");
-      if (preview) {
-        preview.outerHTML = castPreview();
-        const nextPreview = document.querySelector(".cast-preview");
-        nextPreview?.classList.add("has-new-result");
-        window.setTimeout(() => nextPreview?.classList.remove("has-new-result"), 920);
-      }
-    }
   }
 
   function showCastImprint(index, result) {
@@ -967,11 +923,10 @@ import * as THREE from "./vendor/three.module.js";
     state.cast.imprinting = false;
     state.cast.coinFaces = ["front", "back", "front"];
     state.undoLine = null;
-    state.slipOpen = false;
     saveDraft();
     closeResetDialog();
     coinScene?.setFaces(state.cast.coinFaces);
-    updateCoinCastUI({ updatePreview: true });
+    updateCoinCastUI();
   }
 
   function undoLastCast() {
@@ -984,7 +939,7 @@ import * as THREE from "./vendor/three.module.js";
     state.cast.lines[index] = null;
     state.cast.newest = -1;
     saveDraft();
-    updateCoinCastUI({ updatePreview: true });
+    updateCoinCastUI();
     showUndoNotice(index);
     undoTimer = window.setTimeout(() => {
       state.undoLine = null;
@@ -1001,7 +956,7 @@ import * as THREE from "./vendor/three.module.js";
     state.undoLine = null;
     window.clearTimeout(undoTimer);
     saveDraft();
-    updateCoinCastUI({ updatePreview: true });
+    updateCoinCastUI();
     const region = document.querySelector("#toast-region");
     if (region) region.innerHTML = "";
   }
@@ -1061,14 +1016,6 @@ import * as THREE from "./vendor/three.module.js";
   function beginCast(method) {
     const input = document.querySelector("[data-cast-question]");
     const question = (input?.value || state.cast.question).trim();
-    if (!question) {
-      const form = document.querySelector("[data-intention-form]");
-      form?.classList.add("is-invalid");
-      const help = document.querySelector("[data-intention-help]");
-      if (help) help.textContent = "请先写下所问之事，再开始起卦。";
-      input?.focus();
-      return;
-    }
     state.cast.question = question;
     state.cast.method = method;
     const now = new Date();
@@ -1145,7 +1092,7 @@ import * as THREE from "./vendor/three.module.js";
       saveDraft();
       if (state.prefs.haptic && navigator.vibrate) navigator.vibrate(index === 5 ? [20, 35, 25] : 18);
       coinScene?.setFaces(state.cast.coinFaces);
-      updateCoinCastUI({ updatePreview: true });
+      updateCoinCastUI();
       showCastImprint(index, result);
       spawnCoinParticles("settle");
       window.clearTimeout(imprintTimer);
@@ -1158,11 +1105,27 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function generateReading(manual = false) {
-    if (manual) state.cast.lines = state.cast.manualLines.map(Number);
+    if (state.cast.generating) return;
+    if (manual) {
+      if (!state.cast.manualLines.every((value) => value !== "")) return;
+      state.cast.lines = state.cast.manualLines.map(Number);
+    } else if (state.cast.lines.some((line) => line === null)) {
+      return;
+    }
     saveDraft();
-    state.summaryOpen = true;
+    archiveCompletedCast();
+    state.summaryOpen = false;
+    state.cast.panError = "";
+    state.cast.generating = true;
     render({ preserveScroll: true });
+    document.dispatchEvent(new CustomEvent("guanyao:open-reading"));
   }
+
+  document.addEventListener("guanyao:reading-failed", (event) => {
+    state.cast.generating = false;
+    state.cast.panError = event.detail || "排盘失败，请重试";
+    render({ preserveScroll: true });
+  });
 
   function updateTrend(view) {
     state.trendView = view;
@@ -1207,16 +1170,9 @@ import * as THREE from "./vendor/three.module.js";
       state.cast.lines = [null, null, null, null, null, null];
       state.cast.manualLines = ["", "", "", "", "", ""];
       state.cast.newest = -1;
-      state.slipOpen = false;
       saveDraft();
       render();
       requestAnimationFrame(() => document.querySelector("[data-cast-question]")?.focus());
-    }
-    if (action === "toggle-slip") {
-      state.slipOpen = !state.slipOpen;
-      const slip = target.closest(".observation-slip");
-      slip?.classList.toggle("is-open", state.slipOpen);
-      target.setAttribute("aria-expanded", String(state.slipOpen));
     }
     if (action === "edit-intention") {
       if (castIsComplete()) {
@@ -1275,20 +1231,6 @@ import * as THREE from "./vendor/three.module.js";
     }
     if (action === "generate-reading") generateReading(false);
     if (action === "generate-manual") generateReading(true);
-    if (action === "close-cast-summary") {
-      state.summaryOpen = false;
-      render({ preserveScroll: true });
-    }
-    if (action === "open-full-reading") {
-      archiveCompletedCast();
-      state.summaryOpen = false;
-      state.cast.generating = true;
-      target.disabled = true;
-      window.setTimeout(() => {
-        state.cast.generating = false;
-        location.hash = "/readings/new";
-      }, state.prefs.motion ? 280 : 30);
-    }
     if (action === "trend-view") updateTrend(target.dataset.value);
     if (action === "select-yongshen") {
       state.yongshen = target.dataset.value;
@@ -1349,18 +1291,16 @@ import * as THREE from "./vendor/three.module.js";
     finishHold(false);
   });
 
-  document.addEventListener("pointercancel", (event) => {
+  function cancelPointerHold(event) {
     if (!holdState || holdState.pointerId !== event.pointerId) return;
     finishHold(true);
-  });
+  }
+
+  document.addEventListener("pointercancel", cancelPointerHold);
+  document.addEventListener("lostpointercapture", cancelPointerHold);
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
-      if (state.summaryOpen) {
-        state.summaryOpen = false;
-        render({ preserveScroll: true });
-        return;
-      }
       if (state.manualPicker !== null) {
         state.manualPicker = null;
         render({ preserveScroll: true });
@@ -1385,9 +1325,12 @@ import * as THREE from "./vendor/three.module.js";
     finishHold(false);
   });
 
-  document.addEventListener("contextmenu", (event) => {
+  function preventNativeHoldMenu(event) {
     if (event.target.closest?.('[data-action="hold-toss"], [data-cast-surface]')) event.preventDefault();
-  });
+  }
+
+  document.addEventListener("contextmenu", preventNativeHoldMenu);
+  document.addEventListener("selectstart", preventNativeHoldMenu);
 
   let renderedRoute = currentRoute();
   window.addEventListener("hashchange", () => {

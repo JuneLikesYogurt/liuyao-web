@@ -1,4 +1,4 @@
-import { dizhiIndex, sliceMonthRow } from "@/lib/dizhi";
+import { getClientAuthToken } from "@/lib/client-auth-token";
 
 export interface CastLiuYaoParams {
   title: string;
@@ -14,8 +14,7 @@ export async function castLiuYao(
   params: CastLiuYaoParams
 ): Promise<CastLiuYaoResult> {
   // Use same-origin proxy to avoid browser CORS issues.
-  const token =
-    typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
+  const token = getClientAuthToken();
 
   const res = await fetch("/api/cast", {
     method: "POST",
@@ -52,8 +51,7 @@ export async function fetchCountYongshen(params: {
     yongshen: String(yongshen)
   });
 
-  const token =
-    typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
+  const token = getClientAuthToken();
 
   const res = await fetch(`/api/result/count-yongshen?${q.toString()}`, {
     method: "GET",
@@ -94,13 +92,6 @@ export async function fetchCountYongshen(params: {
   }
 
   throw new Error("无法解析用神计数结果");
-}
-
-export interface CountYongshenDayZhiResult {
-  /** 长度 12，`values[0]` = 子（当前月支那一行） */
-  values: number[];
-  month_zhi: string;
-  current_day_zhi: string;
 }
 
 export interface CountYongshenGridResult {
@@ -146,8 +137,7 @@ export async function fetchCountYongshenGrid(params: {
     yongshen: String(yongshen)
   });
 
-  const token =
-    typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
+  const token = getClientAuthToken();
 
   const res = await fetch(`/api/result/count-yongshen-grid?${q.toString()}`, {
     method: "GET",
@@ -183,22 +173,6 @@ export async function fetchCountYongshenGrid(params: {
   return parsed;
 }
 
-/** 当前月支对应的 12 日支，由 144 切片。 */
-export async function fetchCountYongshenDayZhi(params: {
-  liuyaoId: string;
-  yongshen: number;
-}): Promise<CountYongshenDayZhiResult> {
-  const grid = await fetchCountYongshenGrid(params);
-  const monthIdx = dizhiIndex(grid.month_zhi);
-  const values =
-    monthIdx >= 0 ? sliceMonthRow(grid.values, monthIdx) : grid.values.slice(0, 12);
-  return {
-    values,
-    month_zhi: grid.month_zhi,
-    current_day_zhi: grid.current_day_zhi
-  };
-}
-
 export interface YongshenRecord {
   yongshen: number;
   count_value: number;
@@ -206,20 +180,35 @@ export interface YongshenRecord {
   feedback_time?: string | null;
 }
 
-/** 保存反馈：全量提交 feedback_correct + comment */
+export interface GuaFeedbackFields {
+  prediction_result: string | null;
+  judgment: string | null;
+  actual_result: string | null;
+  fulfillment_year: string | null;
+  fulfillment_month: string | null;
+  fulfillment_day: string | null;
+  fulfillment_hour: string | null;
+}
+
+export const FEEDBACK_TEXT_LIMIT = 500;
+
+export function countFeedbackCharacters(value: string | null): number {
+  return Array.from(value ?? "").length;
+}
+
+/** 整卦字段全量保存，空值可清除旧内容。 */
 export async function saveResultFeedback(params: {
   liuyaoId: string;
   yongshen: number;
   feedback_correct: boolean | null;
-  comment: string;
+  feedback: GuaFeedbackFields;
 }): Promise<void> {
-  const { liuyaoId, yongshen, feedback_correct, comment } = params;
+  const { liuyaoId, yongshen, feedback_correct, feedback } = params;
   if (!Number.isFinite(yongshen) || yongshen < 0 || yongshen > 6) {
     throw new Error("用神爻位无效");
   }
 
-  const token =
-    typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
+  const token = getClientAuthToken();
 
   const res = await fetch("/api/result/feedback", {
     method: "PUT",
@@ -231,7 +220,7 @@ export async function saveResultFeedback(params: {
       liuyao_id: Number(liuyaoId),
       yongshen,
       feedback_correct,
-      comment: comment ?? ""
+      ...feedback
     })
   });
 
@@ -255,103 +244,6 @@ export async function saveResultFeedback(params: {
   }
 }
 
-/** 重命名卦例：同源 `/api/history/[id]` → 后端 `PATCH /history/{id}` */
-export async function renameHistoryItem(params: {
-  liuyaoId: number;
-  title: string;
-}): Promise<void> {
-  const { liuyaoId, title } = params;
-  if (!Number.isFinite(liuyaoId) || liuyaoId <= 0) {
-    throw new Error("卦例编号无效");
-  }
-  const trimmed = title.trim();
-  if (!trimmed) {
-    throw new Error("标题不能为空");
-  }
-
-  const token =
-    typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
-
-  const res = await fetch(`/api/history/${liuyaoId}`, {
-    method: "PATCH",
-    headers: {
-      "content-type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
-    },
-    body: JSON.stringify({ title: trimmed })
-  });
-
-  if (!res.ok) {
-    const raw = await res.text();
-    let hint = raw.trim().slice(0, 120);
-    try {
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (
-        parsed &&
-        typeof parsed === "object" &&
-        parsed !== null &&
-        "error" in parsed
-      ) {
-        hint = String((parsed as { error?: unknown }).error ?? hint);
-      }
-    } catch {
-      // keep raw hint
-    }
-    if (res.status === 403) {
-      throw new Error("无权重命名该卦例");
-    }
-    if (res.status === 404) {
-      throw new Error("卦例不存在");
-    }
-    throw new Error(hint || `重命名失败（${res.status}）`);
-  }
-}
-
-/** 删除卦例：同源 `/api/history/[id]` → 后端 `DELETE /history/{id}` */
-export async function deleteHistoryItem(params: {
-  liuyaoId: number;
-}): Promise<void> {
-  const { liuyaoId } = params;
-  if (!Number.isFinite(liuyaoId) || liuyaoId <= 0) {
-    throw new Error("卦例编号无效");
-  }
-
-  const token =
-    typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
-
-  const res = await fetch(`/api/history/${liuyaoId}`, {
-    method: "DELETE",
-    headers: {
-      ...(token ? { Authorization: `Bearer ${token}` } : {})
-    }
-  });
-
-  if (!res.ok) {
-    const raw = await res.text();
-    let hint = raw.trim().slice(0, 120);
-    try {
-      const parsed = raw ? JSON.parse(raw) : null;
-      if (
-        parsed &&
-        typeof parsed === "object" &&
-        parsed !== null &&
-        "error" in parsed
-      ) {
-        hint = String((parsed as { error?: unknown }).error ?? hint);
-      }
-    } catch {
-      // keep raw hint
-    }
-    if (res.status === 403) {
-      throw new Error("无权删除该卦例");
-    }
-    if (res.status === 404) {
-      throw new Error("卦例不存在");
-    }
-    throw new Error(hint || `删除失败（${res.status}）`);
-  }
-}
-
 /** 单卦信息。`gua_id` 为自上而下（[0]=上爻，[5]=初爻）；`yao_zhi`/`yao_liuqin` 与 UI 中 `index` 一致（[0]=初爻，[5]=上爻），与 `gua_id` 字符顺序相反，前端对 `gua_id` 单独用下标 `5-index` 对齐。 */
 export interface GuaInfo {
   /** 六位阴阳串：索引 0 = 上爻，索引 5 = 初爻 */
@@ -372,7 +264,7 @@ export interface GuaInfo {
   yao_liuqin_fu?: string[];
 }
 
-export interface LiuYaoDetail {
+export interface LiuYaoDetail extends Partial<GuaFeedbackFields> {
   liuyao_id: number;
   title: string | null;
   date: string | null;
@@ -387,8 +279,6 @@ export interface LiuYaoDetail {
   biangua: GuaInfo | null;
   /** 六兽等，与 `index` 一致：索引 0 = 初爻，5 = 上爻 */
   bengua_liushou_by_yao: string[] | null;
-  /** 整卦反馈记录（全卦一份） */
-  comment?: string | null;
   /** 各爻用神计算与应验反馈 */
   yongshen_records?: YongshenRecord[] | null;
   [key: string]: unknown;
