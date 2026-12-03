@@ -588,12 +588,16 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function castResults(count) {
-    return state.cast.lines.slice(0, count).map((value, index) => {
-      const info = lineTypes[value];
-      return `<li class="cast-result" data-cast-line="${index}">
-        ${renderYaoSymbol(value)}
-        <span class="yao-mark ${info.moving ? "yao-mark--moving" : ""}">${info.label}${info.moving ? " · 动" : ""}</span>
-        <em>${lineNames[index]}</em>
+    const labels = ["一", "二", "三", "四", "五", "上"];
+    return labels.map((label, index) => {
+      const value = state.cast.lines[index];
+      const info = index < count ? lineTypes[value] : null;
+      const current = index === count;
+      return `<li class="cast-result" data-cast-line="${index}" ${current ? 'aria-current="step"' : ""}>
+        <span class="cast-result__line">${info ? renderYaoSymbol(value) : ""}</span>
+        <span class="yao-mark ${info?.moving ? "yao-mark--moving" : ""}">${info ? info.label + (info.moving ? " · 动" : "") : ""}</span>
+        <span class="cast-result__dot${info ? " is-filled" : ""}" aria-hidden="true"></span>
+        <span class="cast-result__position" aria-label="${lineNames[index]}">${label}</span>
       </li>`;
     }).reverse().join("");
   }
@@ -619,7 +623,7 @@ import * as THREE from "./vendor/three.module.js";
           <button class="button button--ghost cast-undo" type="button" data-cast-undo data-action="undo-cast" ${count === 0 || state.cast.tossing || state.cast.imprinting ? "disabled" : ""}>${icon("arrowLeft")}<span>撤回</span></button>
           <button class="button button--ghost cast-restart" type="button" data-action="request-reset-cast" ${count === 0 || state.cast.tossing || state.cast.imprinting ? "disabled" : ""}>${icon("rotate")}<span>重起</span></button>
         </div>
-        <ol class="cast-results" data-cast-results aria-label="已得爻象"${count === 0 ? " hidden" : ""}>${castResults(count)}</ol>
+        <ol class="cast-results" data-cast-results data-cast-count="${count}" aria-label="六爻进度">${castResults(count)}</ol>
       </div>
     </section>`;
   }
@@ -866,8 +870,8 @@ import * as THREE from "./vendor/three.module.js";
     if (!complete) seal?.remove();
 
     const results = document.querySelector("[data-cast-results]");
-    if (results && results.children.length !== count) {
-      results.hidden = count === 0;
+    if (results && Number(results.dataset.castCount) !== count) {
+      results.dataset.castCount = String(count);
       results.innerHTML = castResults(count);
     }
 

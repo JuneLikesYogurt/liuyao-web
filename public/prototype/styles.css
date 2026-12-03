@@ -726,10 +726,11 @@ body::before {
 .avatar { border-radius: 2px; transform: rotate(-2deg); }
 
 .ritual-page {
+  --ritual-page-gutter: clamp(28px, 4vw, 72px);
   width: 100%;
   max-width: none;
   min-height: calc(100dvh - 78px);
-  padding: 0 clamp(28px, 4vw, 72px) 24px;
+  padding: 0 var(--ritual-page-gutter) 24px;
   overflow: hidden;
 }
 
@@ -752,13 +753,15 @@ body::before {
 .ritual-masthead .button:hover { color: var(--accent); transform: none; }
 
 .ritual-field {
+  --ritual-divider-end: 12%;
   position: relative;
   display: block;
   min-height: calc(100dvh - 102px);
   border-bottom: 1px solid rgba(var(--border-rgb), 0.75);
   isolation: isolate;
 }
-.ritual-field::before { content: ""; position: absolute; inset: 7% 12% 7% 24%; border-inline: 1px solid rgba(var(--border-rgb), 0.42); pointer-events: none; }
+.ritual-page.is-coins .ritual-field { --ritual-divider-end: max(12%, 124px); }
+.ritual-field::before { content: ""; position: absolute; inset: 7% var(--ritual-divider-end) 7% 24%; border-inline: 1px solid rgba(var(--border-rgb), 0.42); pointer-events: none; }
 .ritual-field::after { content: ""; position: absolute; z-index: 0; left: 22%; right: 8%; top: 51%; border-top: 1px dashed rgba(var(--gold-rgb), 0.18); pointer-events: none; }
 .ritual-page.is-manual .ritual-field::after { display: none; }
 .ritual-center { position: absolute; z-index: 2; inset: 0; min-width: 0; }
@@ -859,33 +862,47 @@ body::before {
 
 .cast-controls { position: absolute; z-index: 7; inset: 0; padding: 0; border: 0; background: transparent; pointer-events: none; }
 .cast-results {
+  --cast-result-row: 18px;
+  --cast-result-gap: 5px;
+  --cast-result-width: min(136px, calc(var(--ritual-divider-end) - 12px));
   position: absolute;
-  right: 4.8%;
+  right: calc((var(--ritual-divider-end) - var(--ritual-page-gutter) - var(--cast-result-width)) / 2);
   bottom: 31%;
-  width: clamp(130px, 13vw, 190px);
+  width: var(--cast-result-width);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  gap: var(--cast-result-gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.cast-results[hidden] { display: none; }
 .cast-result {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.8em 2em;
+  grid-template-columns: minmax(0, 1fr) 4.5em 8px 1em;
   align-items: center;
-  gap: 6px;
-  min-height: 22px;
-  color: var(--ink-800);
-  font-size: 12px;
+  gap: 4px;
+  min-height: var(--cast-result-row);
+  color: var(--ink-600);
+  font-size: 11px;
 }
 .cast-result .yao-symbol { width: 100%; gap: 6px; }
-.cast-result .yao-bar { height: 5px; border-radius: 0; }
+.cast-result .yao-bar { height: 4px; border-radius: 0; }
 .cast-result .yao-symbol.is-yin .yao-bar { width: calc(50% - 3px); }
-.cast-result .yao-mark { min-width: 0; font-size: inherit; color: var(--ink-600); white-space: nowrap; text-align: right; }
+.cast-result .yao-mark { min-width: 0; font-size: inherit; color: inherit; white-space: nowrap; text-align: right; }
 .cast-result .yao-mark--moving { color: var(--accent); }
-.cast-result em { color: var(--ink-600); font: normal 1em/1.2 var(--font-heading); text-align: right; }
+.cast-result__position { font: 400 1em/1.2 var(--font-heading); writing-mode: horizontal-tb; }
+.cast-result__dot { position: relative; width: 8px; height: 8px; border: 1px solid var(--border-strong); border-radius: 50%; }
+.cast-result:not(:last-child) .cast-result__dot::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  height: calc(var(--cast-result-row) + var(--cast-result-gap) - 8px);
+  border-inline-start: 1px dashed var(--border-strong);
+  transform: translateX(-50%);
+}
+.cast-result[aria-current="step"] .cast-result__dot { border-color: var(--gold-hover); }
+.cast-result__dot.is-filled { border-color: var(--ink-800); background: var(--ink-800); }
 .cast-actions { position: absolute; left: 55%; bottom: 7.5%; width: min(440px, 40vw); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; opacity: 1; transform: translateX(-50%); pointer-events: auto; transition: opacity 220ms ease; }
 .ritual-page .hold-button {
   min-height: 52px;
@@ -1374,8 +1391,7 @@ body::before {
   .ritual-page.is-coins .cast-actions { position: static; transform: none; margin-inline: auto; }
   .ritual-page.is-coins .cast-results {
     position: static;
-    width: min(230px, 80%);
-    margin: 16px auto 22px;
-    gap: 5px;
+    width: min(136px, 80%);
+    margin: 26px auto 20px;
   }
 }

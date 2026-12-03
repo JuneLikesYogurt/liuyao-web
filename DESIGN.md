@@ -112,7 +112,7 @@
 
 ### 爻象笺条与结果栏
 
-六爻自下而上生成。浮动笺条消失后，新爻才进入结果区，每行显示爻线、阴阳动静和爻位。只显示已得的爻，按上、五、四、三、二、初的顺序排列。桌面结果区在右侧，手机在摇卦按钮下方。
+六爻自下而上生成。浮动笺条消失后，新爻才进入结果区，结果区用细虚线连接六个节点，爻位横排显示为「上、五、四、三、二、一」。已得爻以实心圆区分，并显示爻线与阴阳动静。桌面结果区在右侧，手机在摇卦按钮下方。
 
 ### Manual Ledger
 
@@ -140,7 +140,7 @@
 .ritual-field { position: relative; min-height: calc(100dvh - 102px); }
 .ritual-center { position: absolute; inset: 0; }
 .coin-canvas { position: absolute; inset: 17% 10% 21% 25%; }
-.cast-results { position: absolute; right: 4.8%; bottom: 31%; }
+.cast-results { position: absolute; right: calc((var(--ritual-divider-end) - var(--ritual-page-gutter) - var(--cast-result-width)) / 2); bottom: 31%; }
 ```
 
 背景使用程序化低对比纤维、颗粒和轻微色差；不直接复用参考图中的纹理、水印、建筑或插画。
@@ -227,7 +227,7 @@ Pointer move 仅在桌面铜钱舞台启用，并用 `requestAnimationFrame` 节
 
 ```css
 @media (max-width: 680px) {
-  .cast-results { position: static; margin-inline: auto; }
+  .cast-results { position: static; margin: 26px auto 20px; }
   .coin-canvas { inset: 15% -4% 31%; }
   .bottom-nav { display: grid; grid-template-columns: repeat(3, 1fr); }
 }
@@ -280,7 +280,7 @@ Pointer move 仅在桌面铜钱舞台启用，并用 `requestAnimationFrame` 节
 - 所问眉批保留在左上，但宽度不超过画面 26%，避免与中央舞台形成第二主视觉。
 - 三枚铜钱视觉中心固定在页面水平 54%-56%、垂直 47%-50% 范围。
 - 投掷编号位于右上版心外缘。
-- 六爻结果区位于右侧纸页边缘，留出铜钱和投影的空间。已得的爻采用单列布局，撤回移除最新一爻，重起清空。
+- 六爻结果区在竖线与页面右缘之间水平居中，采用紧凑的单列圈线布局。撤回清除最新爻的结果，重起将六个节点恢复为空心。
 - “撤回上一掷”和“重新起卦”不与主操作并排等权；撤回为次级文字动作，重新起卦收入更多菜单。
 
 #### Mobile
@@ -288,7 +288,7 @@ Pointer move 仅在桌面铜钱舞台启用，并用 `requestAnimationFrame` 节
 - 所问区高度控制在 88-104px；过长问题最多显示两行，可点击展开查看全文。
 - 铜钱舞台占可用首屏约 40-44vh，三枚钱必须完整同框，不贴屏幕边缘。
 - 投掷编号保留在右上。
-- 主操作始终完整位于底部导航上方；六爻进度栏位于主操作下方，不遮住按钮。
+- 主操作始终完整位于底部导航上方。六爻进度栏位于按钮下方，两者保留 26px 间距。
 - 320×720 下所有主要按钮完整可见，触控目标不小于 44×44px。
 
 ### 10.4 Page-specific Adjustments
