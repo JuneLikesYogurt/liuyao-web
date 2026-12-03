@@ -108,13 +108,15 @@ export function ResultPanGrid({
                 }
                 rowMain={rowMain}
               />
-              <div className="real-pan-side real-pan-side--moving" style={{ gridRow: rowMain }}>
-                <MovingChangeIndicator
-                  isMoving={row.moving.isMoving}
-                  benguaIsYang={row.moving.benguaIsYang}
-                  showArrow={row.moving.showArrow}
-                />
-              </div>
+              {hasBian ? (
+                <div className="real-pan-side real-pan-side--moving" style={{ gridRow: rowMain }}>
+                  <MovingChangeIndicator
+                    isMoving={row.moving.isMoving}
+                    benguaIsYang={row.moving.benguaIsYang}
+                    showArrow={row.moving.showArrow}
+                  />
+                </div>
+              ) : null}
             </Fragment>
           );
         })}

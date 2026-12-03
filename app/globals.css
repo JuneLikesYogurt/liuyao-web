@@ -159,12 +159,14 @@ body {
   --pan-line: clamp(22px, 8cqw, 3rem);
   --pan-marker: clamp(11px, 3.5cqw, 1.5rem);
   --pan-gap: clamp(2px, 0.75cqw, 8px);
+  --pan-gua-columns: var(--pan-kin) var(--pan-branch) var(--pan-stem) var(--pan-line) var(--pan-marker);
   display: grid;
   grid-template-columns: max-content;
   align-items: start;
   width: max-content;
   max-width: 100%;
 }
+.real-pan-layout:not(.has-bian) { margin-inline: auto; }
 .real-pan-layout.has-bian {
   grid-template-columns: max-content max-content;
   column-gap: clamp(6px, 2.5cqw, 28px);
@@ -184,10 +186,13 @@ body {
   grid-template-rows: subgrid;
 }
 .real-pan-gua--ben {
-  grid-template-columns: auto var(--pan-kin) var(--pan-branch) var(--pan-stem) var(--pan-line) var(--pan-marker) auto;
+  grid-template-columns: auto var(--pan-gua-columns);
+}
+.real-pan-layout.has-bian .real-pan-gua--ben {
+  grid-template-columns: auto var(--pan-gua-columns) auto;
 }
 .real-pan-gua--bian {
-  grid-template-columns: var(--pan-kin) var(--pan-branch) var(--pan-stem) var(--pan-line) var(--pan-marker);
+  grid-template-columns: var(--pan-gua-columns);
 }
 .real-pan-gua__name {
   grid-column: 1 / -1;

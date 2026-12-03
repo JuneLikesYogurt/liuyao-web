@@ -38,7 +38,7 @@
 | 起卦入库 | Spring：`POST /?title&date&result`（**仅 query**，需 JWT） | 浏览器：`POST /api/cast`，**JSON body** `{ title, date, result }`（`public/prototype/bridge.js`）；Route 读 JSON 后拼 query 调 Spring；`Authorization` 透传（见 `app/api/cast/route.ts`） |
 | 卦象详情 | `GET /result?liuyao_id=`（需 JWT，仅记录所属用户） | `GET /api/result`；Route 与 `getLiuYaoDetail` 转发 **`Authorization: Bearer`**（服务端由 **`token` cookie** 注入） |
 | 用神计数 | `GET /result/countYongshen`（需 JWT，仅记录所属用户） | `GET /api/result/count-yongshen` → `{ value }`；浏览器经 `fetchCountYongshen` 带 Bearer |
-| 用神反馈 | `PUT /result/feedback`（需 JWT，本人或 ADMIN） | `PUT /api/result/feedback`；JSON 包含 `liuyao_id`、`yongshen`、`feedback_correct` 和七个整卦反馈字段，清空传 `null`。成功 **204** |
+| 用神反馈 | `PUT /result/feedback`（需 JWT，本人或 ADMIN） | `PUT /api/result/feedback`；JSON 包含 `liuyao_id`、`yongshen`、`feedback_correct` 和五个整卦反馈字段，清空传 `null`。成功 **204** |
 | 用神 · 月日网格 | `GET /result/countYongshenGrid`（需 JWT） | `GET /api/result/count-yongshen-grid` → `fetchCountYongshenGrid`。结果页只打这一次：热力图用 144，折线由前端切当前（或所选）月支那一行。后端另有 `GET /result/countYongshenDayZhi`，**本仓库不调用** |
 | 历史（本人） | `GET /history`（需 JWT；`q`、`page`/`size`） | `/api/history` |
 | 历史 · 重命名 | `PATCH /history/{id}`（本人或 ADMIN；结果页「保存」触发） | `/api/history/[id]` |
@@ -88,7 +88,7 @@ lib/                 # api 封装、时间与排盘工具
 
 ### TypeScript 类型（`lib/api.ts`）
 
-- **`LiuYaoDetail`**：`liuyao_id`、`title`、`date`、`bengua` / `biangua`（`GuaInfo`）、`mingdong`、`year`…、整卦 `prediction_result`、`judgment`、`actual_result`、`fulfillment_year/month/day/hour` 和 `yongshen_records`（各爻 `yongshen`、`count_value`、`feedback_correct`、`feedback_time`）
+- **`LiuYaoDetail`**：`liuyao_id`、`title`、`date`、`bengua` / `biangua`（`GuaInfo`）、`mingdong`、`year`…、整卦 `gua_analysis`, `prediction_result`, `actual_result`, `predicted_timing`, `actual_timing` 和 `yongshen_records`（各爻 `yongshen`、`count_value`、`feedback_correct`、`feedback_time`）
 - **`GuaInfo`**：`gua_id`、`yao_zhi[]`、`yao_liuqin[]`、可选 `yao_gan[]`（与 `yao_zhi` 同序；库表 `yao1_gan` 为初爻即索引 0）、可选 **`yao_zhi_fu[]` / `yao_liuqin_fu[]`**（伏神地支/六亲，与 `yao_zhi` 同下标；库表 `yao1_*_fu` 为初爻）。**本卦与变卦都带 `shi` / `ying`**
 - **时间**：起卦 `date` 取提交时刻。结果页与历史用 [`lib/cast-datetime.ts`](lib/cast-datetime.ts) 的 `formatDisplayDateTime`，固定 **`Asia/Shanghai`**，显示到秒
 
@@ -135,7 +135,7 @@ lib/                 # api 封装、时间与排盘工具
 
 ### 结果排盘 Grid（手测清单）
 
-- **无变卦**：仅两列，卦名行与六爻不错行；有伏神时本卦副行与六兽第二占位行对齐。
+- **无变卦**：六兽与本卦整体居中，省略空动爻列；有伏神时本卦副行与六兽第二占位行对齐。
 - **有变卦**：桌面和手机均为四列，动爻符号与箭头、变卦爻与侧列对齐。随排盘栏宽调整爻线和列间距，排盘区完整可见。单栏时整张卦盘与起卦时间沿四柱和旬空的中心线对齐。
 - **用神**：点本卦爻打开确认框；键盘 Enter / Space 可激活可点爻块（`GuaYaoRowView`）。
 - **主行齐平**：扫视六兽、本卦、动爻、变卦主行，垂直中心无明显高低台阶（本卦可点态无额外竖直 padding）。

@@ -3,7 +3,14 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { countFeedbackCharacters, FEEDBACK_TEXT_LIMIT, type GuaFeedbackFields } from "@/lib/api";
+import {
+  countFeedbackCharacters,
+  FEEDBACK_TEXT_LIMIT,
+  type FeedbackTextField,
+  type FeedbackTimingField,
+  type FulfillmentTiming,
+  type GuaFeedbackFields
+} from "@/lib/api";
 import { DIZHI_12 } from "@/lib/dizhi";
 import { yaoWeiLabel } from "@/lib/yao-wei";
 
@@ -19,7 +26,8 @@ export function GuaFeedbackPanel({
   saving,
   saveError,
   onFeedbackCorrectChange,
-  onFieldChange,
+  onTextChange,
+  onTimingChange,
   onRecalculate,
   onSave
 }: {
@@ -34,7 +42,8 @@ export function GuaFeedbackPanel({
   saving?: boolean;
   saveError?: string | null;
   onFeedbackCorrectChange: (value: boolean | null) => void;
-  onFieldChange: (field: keyof GuaFeedbackFields, value: string) => void;
+  onTextChange: (field: FeedbackTextField, value: string) => void;
+  onTimingChange: (field: FeedbackTimingField, value: FulfillmentTiming | null) => void;
   onRecalculate: () => void;
   onSave: () => void | Promise<void>;
 }) {
@@ -94,45 +103,32 @@ export function GuaFeedbackPanel({
 
           <div className="real-feedback__body">
             <FeedbackText
+              field="gua_analysis"
+              label="卦象分析"
+              value={feedback.gua_analysis}
+              onChange={onTextChange}
+            />
+            <FeedbackText
               field="prediction_result"
               label="预测结果"
               value={feedback.prediction_result}
-              onChange={onFieldChange}
+              onChange={onTextChange}
             />
-            <fieldset className="real-feedback__timing">
-              <legend className="field-label">应期</legend>
-              <div className="real-feedback__timing-fields">
-                {([
-                  ["fulfillment_year", "年"],
-                  ["fulfillment_month", "月"],
-                  ["fulfillment_day", "日"],
-                  ["fulfillment_hour", "时"]
-                ] as const).map(([field, label]) => (
-                  <label key={field} className="field-wrap">
-                    <span className="field-label">{label}</span>
-                    <select
-                      className="field"
-                      value={feedback[field] ?? ""}
-                      onChange={(event) => onFieldChange(field, event.target.value)}
-                    >
-                      <option value="">未选</option>
-                      {DIZHI_12.map((branch) => <option key={branch}>{branch}</option>)}
-                    </select>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <FeedbackText
-              field="judgment"
-              label="断语"
-              value={feedback.judgment}
-              onChange={onFieldChange}
+            <FeedbackTiming
+              label="预测应期"
+              value={feedback.predicted_timing}
+              onChange={(value) => onTimingChange("predicted_timing", value)}
             />
             <FeedbackText
               field="actual_result"
               label="应验结果"
               value={feedback.actual_result}
-              onChange={onFieldChange}
+              onChange={onTextChange}
+            />
+            <FeedbackTiming
+              label="实际应期"
+              value={feedback.actual_timing}
+              onChange={(value) => onTimingChange("actual_timing", value)}
             />
 
             {showYongshenSection ? (
@@ -193,10 +189,10 @@ function FeedbackText({
   value,
   onChange
 }: {
-  field: "prediction_result" | "judgment" | "actual_result";
+  field: FeedbackTextField;
   label: string;
   value: string | null;
-  onChange: (field: keyof GuaFeedbackFields, value: string) => void;
+  onChange: (field: FeedbackTextField, value: string) => void;
 }) {
   const id = `gua-feedback-${field}`;
   const count = countFeedbackCharacters(value);
@@ -218,6 +214,49 @@ function FeedbackText({
         {count} / {FEEDBACK_TEXT_LIMIT}{tooLong ? "，请缩短内容" : ""}
       </small>
     </div>
+  );
+}
+
+const TIMING_FIELDS = [
+  ["year", "年"],
+  ["month", "月"],
+  ["day", "日"],
+  ["hour", "时"]
+] as const;
+
+function FeedbackTiming({
+  label,
+  value,
+  onChange
+}: {
+  label: string;
+  value: FulfillmentTiming | null;
+  onChange: (value: FulfillmentTiming | null) => void;
+}) {
+  const timing = value ?? { year: null, month: null, day: null, hour: null };
+
+  return (
+    <fieldset className="real-feedback__timing">
+      <legend className="field-label">{label}</legend>
+      <div className="real-feedback__timing-fields">
+        {TIMING_FIELDS.map(([field, unit]) => (
+          <label key={field} className="field-wrap">
+            <span className="field-label">{unit}</span>
+            <select
+              className="field"
+              value={timing[field] ?? ""}
+              onChange={(event) => {
+                const next = { ...timing, [field]: event.target.value || null };
+                onChange(Object.values(next).some(Boolean) ? next : null);
+              }}
+            >
+              <option value="">未选</option>
+              {DIZHI_12.map((branch) => <option key={branch}>{branch}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

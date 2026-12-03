@@ -69,7 +69,7 @@ export function BenGuaYongShenClient({
   const [countValue, setCountValue] = useState<number | null>(null);
   const [feedbackCorrect, setFeedbackCorrect] = useState<boolean | null>(null);
   const [feedback, setFeedback] = useState(initialFeedback);
-  const feedbackTooLong = [feedback.prediction_result, feedback.judgment, feedback.actual_result]
+  const feedbackTooLong = [feedback.gua_analysis, feedback.prediction_result, feedback.actual_result]
     .some((value) => countFeedbackCharacters(value) > FEEDBACK_TEXT_LIMIT);
   const [recordMap, setRecordMap] = useState(initialRecordMap);
   const [saving, setSaving] = useState(false);
@@ -228,8 +228,12 @@ export function BenGuaYongShenClient({
         saving={saving}
         saveError={saveError}
         onFeedbackCorrectChange={setFeedbackCorrect}
-        onFieldChange={(field, value) => {
+        onTextChange={(field, value) => {
           setFeedback((prev) => ({ ...prev, [field]: value === "" ? null : value }));
+          setSaveError(null);
+        }}
+        onTimingChange={(field, value) => {
+          setFeedback((prev) => ({ ...prev, [field]: value }));
           setSaveError(null);
         }}
         onRecalculate={handleRecalculate}

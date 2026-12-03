@@ -180,14 +180,22 @@ export interface YongshenRecord {
   feedback_time?: string | null;
 }
 
+export type FeedbackTextField = "gua_analysis" | "prediction_result" | "actual_result";
+export type FeedbackTimingField = "predicted_timing" | "actual_timing";
+
+export interface FulfillmentTiming {
+  year: string | null;
+  month: string | null;
+  day: string | null;
+  hour: string | null;
+}
+
 export interface GuaFeedbackFields {
+  gua_analysis: string | null;
   prediction_result: string | null;
-  judgment: string | null;
   actual_result: string | null;
-  fulfillment_year: string | null;
-  fulfillment_month: string | null;
-  fulfillment_day: string | null;
-  fulfillment_hour: string | null;
+  predicted_timing: FulfillmentTiming | null;
+  actual_timing: FulfillmentTiming | null;
 }
 
 export const FEEDBACK_TEXT_LIMIT = 500;
