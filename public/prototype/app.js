@@ -89,7 +89,6 @@ import * as THREE from "./vendor/three.module.js";
       imprinting: false,
       generating: false,
       coinFaces: ["front", "back", "front"],
-      newest: -1,
     },
     prefs,
     trendView: "heat",
@@ -116,7 +115,11 @@ import * as THREE from "./vendor/three.module.js";
 
   let coinScene = null;
   let holdState = null;
+  let tossTimer = 0;
   let imprintTimer = 0;
+  const IMPRINT_ENTER_MS = 420;
+  const IMPRINT_HOLD_MS = 700;
+  const IMPRINT_EXIT_MS = 220;
   let undoTimer = 0;
 
   class CoinScene {
@@ -465,6 +468,7 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function startFreshCast() {
+    cancelCastFeedback();
     state.cast = {
       ...defaultCast,
       lines: [...defaultCast.lines],
@@ -473,7 +477,6 @@ import * as THREE from "./vendor/three.module.js";
       imprinting: false,
       generating: false,
       coinFaces: ["front", "back", "front"],
-      newest: -1,
     };
     state.resumePrompt = false;
     state.undoLine = null;
@@ -495,6 +498,7 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function leaveCastWorkspace() {
+    cancelCastFeedback();
     if (castIsComplete()) {
       archiveCompletedCast();
       startFreshCast();
@@ -577,26 +581,26 @@ import * as THREE from "./vendor/three.module.js";
     return `<span class="yao-symbol ${yin ? "is-yin" : "is-yang"} ${empty ? "is-empty" : ""}">${yin ? '<i class="yao-bar"></i><i class="yao-bar"></i>' : '<i class="yao-bar"></i>'}</span>`;
   }
 
-  function ritualProgress(count) {
-    return [...lineNames].reverse().map((name, reversedIndex) => {
-      const index = lineNames.length - 1 - reversedIndex;
-      const value = state.cast.lines[index];
-      const info = value === null ? null : lineTypes[value];
-      const current = index === count;
-      const label = info ? `${info.label}${info.moving ? " · 动" : ""}` : "未得";
-      return `<div class="ritual-step ${info ? "is-complete" : current ? "is-current" : ""}" ${current ? 'aria-current="step"' : ""} data-cast-line="${index}">
-        ${renderYaoSymbol(value, !info)}
-        <span class="yao-mark ${info?.moving ? "yao-mark--moving" : ""}">${label}</span>
-        <span class="ritual-step__dot" aria-hidden="true"></span>
-        <em aria-label="${name}">${name.replace("爻", "")}</em>
-      </div>`;
-    }).join("");
+  function displayedCastCount() {
+    const count = state.cast.lines.filter((line) => line !== null).length;
+    // 落定时先保存草稿，归入结果区前保留当前爻位和计数。
+    return state.cast.imprinting ? count - 1 : count;
+  }
+
+  function castResults(count) {
+    return state.cast.lines.slice(0, count).map((value, index) => {
+      const info = lineTypes[value];
+      return `<li class="cast-result" data-cast-line="${index}">
+        ${renderYaoSymbol(value)}
+        <span class="yao-mark ${info.moving ? "yao-mark--moving" : ""}">${info.label}${info.moving ? " · 动" : ""}</span>
+        <em>${lineNames[index]}</em>
+      </li>`;
+    }).reverse().join("");
   }
 
   function coinStage() {
-    const count = state.cast.lines.filter((v) => v !== null).length;
+    const count = displayedCastCount();
     const complete = count === 6;
-    const progress = ritualProgress(count);
     const mainLabel = state.cast.tossing ? `${icon("loader")}铜钱落定中` : state.cast.imprinting ? `${icon("sparkles")}爻象归笺` : complete ? `${icon("sparkles")}观卦` : `${icon("coins")}按住摇卦`;
     const currentName = complete ? "既成" : lineNames[count].replace("爻", "");
     return `<section class="cast-workspace ${complete ? "is-complete" : ""}" aria-labelledby="cast-stage-title">
@@ -615,7 +619,7 @@ import * as THREE from "./vendor/three.module.js";
           <button class="button button--ghost cast-undo" type="button" data-cast-undo data-action="undo-cast" ${count === 0 || state.cast.tossing || state.cast.imprinting ? "disabled" : ""}>${icon("arrowLeft")}<span>撤回</span></button>
           <button class="button button--ghost cast-restart" type="button" data-action="request-reset-cast" ${count === 0 || state.cast.tossing || state.cast.imprinting ? "disabled" : ""}>${icon("rotate")}<span>重起</span></button>
         </div>
-        <div class="ritual-progress" data-cast-progress-steps aria-label="六爻进度，已得 ${count} 爻">${progress}</div>
+        <ol class="cast-results" data-cast-results aria-label="已得爻象"${count === 0 ? " hidden" : ""}>${castResults(count)}</ol>
       </div>
     </section>`;
   }
@@ -835,7 +839,7 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function updateCoinCastUI() {
-    const count = state.cast.lines.filter((value) => value !== null).length;
+    const count = displayedCastCount();
     const complete = count === 6;
     const stage = document.querySelector(".coin-stage");
     if (!stage) return;
@@ -861,10 +865,10 @@ import * as THREE from "./vendor/three.module.js";
     if (complete && !seal) stage.insertAdjacentHTML("beforeend", '<div class="completion-seal" aria-label="成卦">成卦</div>');
     if (!complete) seal?.remove();
 
-    const progress = document.querySelector("[data-cast-progress-steps]");
-    if (progress) {
-      progress.setAttribute("aria-label", `六爻进度，已得 ${count} 爻`);
-      progress.innerHTML = ritualProgress(count);
+    const results = document.querySelector("[data-cast-results]");
+    if (results && results.children.length !== count) {
+      results.hidden = count === 0;
+      results.innerHTML = castResults(count);
     }
 
     const mainAction = document.querySelector("[data-cast-main-action]");
@@ -889,17 +893,48 @@ import * as THREE from "./vendor/three.module.js";
     if (undo) undo.disabled = count === 0 || state.cast.tossing || state.cast.imprinting;
     const restart = document.querySelector('[data-action="request-reset-cast"]');
     if (restart) restart.disabled = count === 0 || state.cast.tossing || state.cast.imprinting;
-
   }
 
-  function showCastImprint(index, result) {
+  function cancelCastFeedback() {
+    window.clearTimeout(tossTimer);
+    window.clearTimeout(imprintTimer);
+    state.cast.tossing = false;
+    state.cast.imprinting = false;
+  }
+
+  function showCastImprint(index, result, animate) {
+    const cast = state.cast;
     const imprint = document.querySelector("[data-cast-imprint]");
-    if (!imprint) return;
     const info = lineTypes[result];
-    const faces = state.cast.coinFaces.map((face) => face === "front" ? "字" : "背").join(" · ");
-    imprint.innerHTML = `<span>${lineNames[index]}</span>${renderYaoSymbol(result)}<strong>${info.label}${info.moving ? " · 动" : ""}</strong><small>${faces}</small>`;
-    imprint.classList.remove("is-visible");
-    requestAnimationFrame(() => imprint.classList.add("is-visible"));
+    const faces = cast.coinFaces.map((face) => face === "front" ? "字" : "背").join(" · ");
+    if (imprint) {
+      imprint.style.setProperty("--imprint-enter-duration", `${IMPRINT_ENTER_MS}ms`);
+      imprint.style.setProperty("--imprint-exit-duration", `${IMPRINT_EXIT_MS}ms`);
+      imprint.classList.toggle("is-static", !animate);
+      imprint.innerHTML = `<span>${lineNames[index]}</span>${renderYaoSymbol(result)}<strong>${info.label}${info.moving ? " · 动" : ""}</strong><small>${faces}</small>`;
+    }
+
+    const finish = () => {
+      cast.imprinting = false;
+      if (imprint) imprint.textContent = "";
+      updateCoinCastUI();
+    };
+
+    const reveal = () => {
+      if (state.cast !== cast || !cast.imprinting) return;
+      imprint?.classList.add("is-visible");
+      imprintTimer = window.setTimeout(() => {
+        imprint?.classList.remove("is-visible");
+        if (animate) {
+          imprintTimer = window.setTimeout(finish, IMPRINT_EXIT_MS);
+        } else {
+          finish();
+        }
+      }, IMPRINT_HOLD_MS + (animate ? IMPRINT_ENTER_MS : 0));
+    };
+
+    if (animate) requestAnimationFrame(reveal);
+    else reveal();
   }
 
   function showUndoNotice(index) {
@@ -915,12 +950,9 @@ import * as THREE from "./vendor/three.module.js";
   }
 
   function resetCoinCast() {
-    window.clearTimeout(imprintTimer);
+    cancelCastFeedback();
     window.clearTimeout(undoTimer);
     state.cast.lines = [null, null, null, null, null, null];
-    state.cast.newest = -1;
-    state.cast.tossing = false;
-    state.cast.imprinting = false;
     state.cast.coinFaces = ["front", "back", "front"];
     state.undoLine = null;
     saveDraft();
@@ -937,7 +969,6 @@ import * as THREE from "./vendor/three.module.js";
     window.clearTimeout(undoTimer);
     state.undoLine = { index, value: state.cast.lines[index] };
     state.cast.lines[index] = null;
-    state.cast.newest = -1;
     saveDraft();
     updateCoinCastUI();
     showUndoNotice(index);
@@ -952,7 +983,6 @@ import * as THREE from "./vendor/three.module.js";
     if (!state.undoLine) return;
     const { index, value } = state.undoLine;
     state.cast.lines[index] = value;
-    state.cast.newest = index;
     state.undoLine = null;
     window.clearTimeout(undoTimer);
     saveDraft();
@@ -1022,11 +1052,14 @@ import * as THREE from "./vendor/three.module.js";
     const pad = (value) => String(value).padStart(2, "0");
     state.cast.dateTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
     state.cast.started = true;
-    state.cast.newest = -1;
     state.manualPicker = null;
     state.summaryOpen = false;
     saveDraft();
     render();
+  }
+
+  function castingMotionEnabled() {
+    return state.prefs.motion && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
   function startHold(button, pointerId = null) {
@@ -1039,7 +1072,7 @@ import * as THREE from "./vendor/three.module.js";
     if (label) label.innerHTML = `${icon("coins")}静心凝神…`;
     const status = stage?.querySelector("[data-stage-status]");
     if (status) status.textContent = "按住片刻，待钱意相合";
-    if (state.prefs.motion) coinScene?.beginGathering();
+    if (castingMotionEnabled()) coinScene?.beginGathering();
     holdState.timer = window.setTimeout(() => {
       if (!holdState) return;
       holdState.ready = true;
@@ -1047,7 +1080,7 @@ import * as THREE from "./vendor/three.module.js";
       stage?.classList.add("is-ready");
       if (label) label.innerHTML = `${icon("sparkles")}松手起卦`;
       if (state.prefs.haptic && navigator.vibrate) navigator.vibrate(10);
-    }, state.prefs.motion ? 620 : 300);
+    }, castingMotionEnabled() ? 620 : 300);
   }
 
   function finishHold(cancelled = false) {
@@ -1060,7 +1093,7 @@ import * as THREE from "./vendor/three.module.js";
     holdState = null;
     if (ready && !cancelled) {
       coinScene?.endGathering(false);
-      spawnCoinParticles("release");
+      if (castingMotionEnabled()) spawnCoinParticles("release");
       toss();
       return;
     }
@@ -1080,28 +1113,21 @@ import * as THREE from "./vendor/three.module.js";
     state.undoLine = null;
     window.clearTimeout(undoTimer);
     state.cast.tossing = true;
-    state.cast.newest = -1;
     updateCoinCastUI();
-    if (state.prefs.motion) coinScene?.toss(state.cast.coinFaces, 1120);
+    const animate = castingMotionEnabled();
+    if (animate) coinScene?.toss(state.cast.coinFaces, 1120);
     else coinScene?.setFaces(state.cast.coinFaces);
-    window.setTimeout(() => {
+    tossTimer = window.setTimeout(() => {
       state.cast.lines[index] = result;
       state.cast.tossing = false;
       state.cast.imprinting = true;
-      state.cast.newest = index;
       saveDraft();
       if (state.prefs.haptic && navigator.vibrate) navigator.vibrate(index === 5 ? [20, 35, 25] : 18);
       coinScene?.setFaces(state.cast.coinFaces);
       updateCoinCastUI();
-      showCastImprint(index, result);
-      spawnCoinParticles("settle");
-      window.clearTimeout(imprintTimer);
-      imprintTimer = window.setTimeout(() => {
-        state.cast.imprinting = false;
-        document.querySelector("[data-cast-imprint]")?.classList.remove("is-visible");
-        updateCoinCastUI();
-      }, state.prefs.motion ? 520 : 80);
-    }, state.prefs.motion ? 1120 : 120);
+      showCastImprint(index, result, animate);
+      if (animate) spawnCoinParticles("settle");
+    }, animate ? 1120 : 120);
   }
 
   function generateReading(manual = false) {
@@ -1169,7 +1195,6 @@ import * as THREE from "./vendor/three.module.js";
       state.cast.started = false;
       state.cast.lines = [null, null, null, null, null, null];
       state.cast.manualLines = ["", "", "", "", "", ""];
-      state.cast.newest = -1;
       saveDraft();
       render();
       requestAnimationFrame(() => document.querySelector("[data-cast-question]")?.focus());

@@ -301,8 +301,9 @@ textarea.field { min-height: 98px; resize: vertical; }
 .landing-ring { position: absolute; z-index: 1; width: 290px; height: 82px; border: 1px solid rgba(var(--gold-rgb), 0.42); border-radius: 50%; opacity: 0; }
 .coin-stage.is-tossing .landing-ring { animation: landingRing 520ms var(--ease-out) 600ms both; }
 .stage-status { position: absolute; z-index: 3; left: 50%; bottom: 28px; transform: translateX(-50%); white-space: nowrap; color: var(--text-secondary); font: 400 12px/1.5 var(--font-data); font-variant-numeric: tabular-nums; }
-.cast-imprint { position: absolute; z-index: 6; left: 50%; bottom: 30%; min-width: 210px; display: grid; grid-template-columns: 50px minmax(90px, 1fr) auto; align-items: center; gap: 12px; padding: 11px 15px; border-block: 1px solid rgba(var(--gold-rgb), 0.62); background: rgba(var(--paper-warm-rgb), 0.92); color: var(--ink-950); opacity: 0; pointer-events: none; transform: translate(-50%, 10px) scale(0.97); transition: opacity 220ms ease, transform 420ms var(--ease-out); }
-.cast-imprint.is-visible { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.cast-imprint { position: absolute; z-index: 6; left: 50%; bottom: 30%; min-width: 210px; display: grid; grid-template-columns: 50px minmax(90px, 1fr) auto; align-items: center; gap: 12px; padding: 11px 15px; border-block: 1px solid rgba(var(--gold-rgb), 0.62); background: rgba(var(--paper-warm-rgb), 0.92); color: var(--ink-950); opacity: 0; pointer-events: none; transform: translate(-50%, 10px) scale(0.97); transition: opacity var(--imprint-exit-duration, 220ms) ease, transform var(--imprint-exit-duration, 220ms) var(--ease-out); }
+.cast-imprint.is-visible { opacity: 1; transform: translate(-50%, 0) scale(1); transition-duration: 220ms, var(--imprint-enter-duration, 420ms); }
+.cast-imprint.is-static { transition: none !important; transform: translate(-50%, 0); }
 .cast-imprint > span { color: var(--gold-hover); font: 400 13px/1.3 var(--font-accent); }
 .cast-imprint .yao-symbol { width: 100px; }
 .cast-imprint .yao-bar { height: 7px; border-radius: 0; }
@@ -310,10 +311,6 @@ textarea.field { min-height: 98px; resize: vertical; }
 .cast-imprint small { grid-column: 2 / -1; color: var(--text-tertiary); font: 400 9px/1 var(--font-data); text-align: center; }
 .completion-seal { position: absolute; z-index: 5; right: 28px; bottom: 25px; display: grid; place-items: center; width: 62px; height: 62px; border: 2px solid var(--accent); border-radius: 50%; background: rgba(var(--paper-warm-rgb), 0.9); color: var(--accent); font: 700 16px/1.2 var(--font-heading); letter-spacing: 0.12em; transform: rotate(-8deg); animation: sealEnter 360ms var(--ease-out) both; }
 .cast-controls { padding: 20px 23px 23px; border-top: 1px solid var(--border); background: var(--surface); }
-.ritual-progress { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 17px; }
-.ritual-step em { font: normal 10px/1 var(--font-heading); }
-.ritual-step.is-current { color: var(--gold-hover); }
-.ritual-step.is-complete { color: var(--ink-600); }
 .cast-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
 .cast-actions .button:first-child { min-height: 48px; }
 .hold-button { position: relative; overflow: hidden; }
@@ -608,7 +605,6 @@ textarea.field { min-height: 98px; resize: vertical; }
   .coin-stage::after { width: 52%; max-width: 210px; height: 20px; transform: translateY(96px); }
   .completion-seal { right: 18px; bottom: 19px; width: 54px; height: 54px; font-size: 14px; }
   .cast-controls { padding: 16px; }
-  .ritual-progress { gap: 5px; }
   .cast-actions { grid-template-columns: 1fr 46px; }
   .cast-actions .button--outline { padding: 0; }
   .cast-actions .button--outline span { display: none; }
@@ -862,33 +858,34 @@ body::before {
 .cast-counter em { grid-column: 1 / -1; justify-self: end; margin-top: 8px; color: var(--accent); font: normal 16px/1.2 var(--font-accent); writing-mode: vertical-rl; letter-spacing: 0.14em; }
 
 .cast-controls { position: absolute; z-index: 7; inset: 0; padding: 0; border: 0; background: transparent; pointer-events: none; }
-.ritual-progress {
+.cast-results {
   position: absolute;
-  top: 31%;
   right: 4.8%;
+  bottom: 31%;
+  width: clamp(130px, 13vw, 190px);
   display: grid;
-  gap: 8px;
-  width: clamp(136px, 14vw, 200px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.ritual-step {
+.cast-results[hidden] { display: none; }
+.cast-result {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 5em 8px 1em;
+  grid-template-columns: minmax(0, 1fr) 4.8em 2em;
   align-items: center;
   gap: 6px;
-  min-height: 18px;
-  color: var(--text-tertiary);
-  font-size: 11px;
+  min-height: 22px;
+  color: var(--ink-800);
+  font-size: 12px;
 }
-.ritual-step .yao-symbol { width: 100%; gap: 6px; }
-.ritual-step .yao-symbol .yao-bar { height: 5px; border-radius: 0; }
-.ritual-step .yao-symbol.is-yin .yao-bar { width: calc(50% - 3px); }
-.ritual-step .yao-mark { min-width: 0; font-size: inherit; white-space: nowrap; text-align: right; }
-.ritual-step em { font: normal 11px/1 var(--font-heading); }
-.ritual-step__dot { width: 8px; height: 8px; border: 1px solid var(--border-strong); border-radius: 50%; }
-.ritual-step.is-current { color: var(--gold-hover); }
-.ritual-step.is-current .ritual-step__dot { background: var(--gold); border-color: var(--gold); }
-.ritual-step.is-complete .ritual-step__dot { background: var(--ink-800); border-color: var(--ink-800); }
+.cast-result .yao-symbol { width: 100%; gap: 6px; }
+.cast-result .yao-bar { height: 5px; border-radius: 0; }
+.cast-result .yao-symbol.is-yin .yao-bar { width: calc(50% - 3px); }
+.cast-result .yao-mark { min-width: 0; font-size: inherit; color: var(--ink-600); white-space: nowrap; text-align: right; }
+.cast-result .yao-mark--moving { color: var(--accent); }
+.cast-result em { color: var(--ink-600); font: normal 1em/1.2 var(--font-heading); text-align: right; }
 .cast-actions { position: absolute; left: 55%; bottom: 7.5%; width: min(440px, 40vw); display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; opacity: 1; transform: translateX(-50%); pointer-events: auto; transition: opacity 220ms ease; }
 .ritual-page .hold-button {
   min-height: 52px;
@@ -988,7 +985,6 @@ body::before {
   .cast-counter strong { font-size: 32px; }
   .cast-counter span { font-size: 9px; }
   .cast-counter em { font-size: 13px; }
-  .ritual-step em { font-size: 9px; }
   .cast-actions { left: 50%; bottom: 13%; width: min(340px, calc(100% - 42px)); grid-template-columns: minmax(0, 1fr) 46px 46px; gap: 4px; }
   .ritual-page .hold-button { min-height: 50px; }
   .ritual-page .cast-actions .button--ghost { min-width: 46px; padding-inline: 8px; }
@@ -1373,10 +1369,10 @@ body::before {
   .ritual-page.is-coins .ritual-field { height: auto; min-height: 0; }
   .ritual-page.is-coins .ritual-center { position: relative; inset: auto; }
   .ritual-page.is-coins .cast-workspace { height: auto; overflow: visible; }
-  .ritual-page.is-coins .coin-stage { flex: none; min-height: clamp(330px, 55dvh, 480px); }
+  .ritual-page.is-coins .coin-stage { position: relative; inset: auto; flex: none; min-height: clamp(330px, 55dvh, 480px); }
   .ritual-page.is-coins .cast-controls { position: static; }
   .ritual-page.is-coins .cast-actions { position: static; transform: none; margin-inline: auto; }
-  .ritual-page.is-coins .ritual-progress {
+  .ritual-page.is-coins .cast-results {
     position: static;
     width: min(230px, 80%);
     margin: 16px auto 22px;
