@@ -5,8 +5,7 @@ import { formatReadingSource } from "@/lib/reading-source";
 import { adminReadingFilters } from "@/lib/admin-reading-filters";
 
 const INPUTS = [
-  ["title", "标题", "search", 255], ["date_from", "公历开始日期", "date", undefined],
-  ["date_to", "公历结束日期", "date", undefined], ["user_id", "用户编号", "number", undefined],
+  ["title", "标题", "search", 255], ["user_id", "用户编号", "number", undefined],
   ["day_ganzhi", "日干支", "text", 2]
 ] as const;
 const SELECTS = [
@@ -30,6 +29,14 @@ export function AdminReadingFilterForm({ query, onApply }: {
       onApply(adminReadingFilters({ get: (key) => String(values.get(key) ?? "") }));
     }}>
       <div className="reading-filter__grid">
+        <div className="reading-filter__time" role="group" aria-labelledby="reading-filter-time">
+          <span id="reading-filter-time" className="field-label">起卦时间：</span>
+          <input name="date_from" className="field" type="date" aria-label="起卦时间开始"
+            defaultValue={current.get("date_from") ?? ""} />
+          <span className="reading-filter__time-separator" aria-hidden="true">–</span>
+          <input name="date_to" className="field" type="date" aria-label="起卦时间结束"
+            defaultValue={current.get("date_to") ?? ""} />
+        </div>
         {INPUTS.map(([name, label, type, max]) => (
           <label className="field-wrap" key={name}>
             <span className="field-label">{label}</span>

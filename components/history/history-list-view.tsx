@@ -329,7 +329,7 @@ function HistoryListViewInner({
         <div><p className="page-kicker">问卦卷宗</p><h1 className="page-title">{title}</h1><p className="page-subtitle">{description}</p></div>
         {!adminFilters && <Link className="button" href="/">再起一卦</Link>}
       </div>
-      <div className="records-toolbar records-toolbar--real">
+      <div className={`records-toolbar records-toolbar--real${adminFilters ? " records-toolbar--admin" : ""}`}>
         {adminFilters && (
           <div className="feedback-choices">
             <Link className="button button--outline" href="/admin/history/import">导入卦例</Link>
