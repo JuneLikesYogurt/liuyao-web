@@ -1,4 +1,5 @@
-import { cookies } from "next/headers";
+import { ADMIN_FILTER_KEYS } from "@/lib/admin-reading-filters";
+import { sessionAuthHeaders } from "@/lib/forward-session-auth";
 
 import { getBackendBaseUrl } from "@/lib/backend-base-url";
 import {
@@ -8,7 +9,7 @@ import {
 
 export const runtime = "nodejs";
 
-const FORWARD_PARAMS = ["page", "size", "q", "has_feedback"] as const;
+const FORWARD_PARAMS = ["page", "size", ...ADMIN_FILTER_KEYS] as const;
 
 export async function GET(req: Request) {
   const incoming = new URL(req.url);
@@ -21,17 +22,7 @@ export async function GET(req: Request) {
     }
   }
 
-  const headers = new Headers();
-  const authHeader = req.headers.get("authorization");
-  if (authHeader) {
-    headers.set("Authorization", authHeader);
-  } else {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value;
-    if (token) {
-      headers.set("Authorization", `Bearer ${token}`);
-    }
-  }
+  const headers = await sessionAuthHeaders(req);
 
   const res = await fetch(backend.toString(), { method: "GET", headers });
   const text = await res.text();

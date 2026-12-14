@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
+import { AdminReadingFilterForm } from "@/components/history/admin-reading-filter-form";
+import { adminReadingFilters } from "@/lib/admin-reading-filters";
 import { DeleteGuaButton } from "@/components/history/delete-gua-button";
 import { formatReadingDate } from "@/lib/cast-datetime";
 import { getClientAuthToken } from "@/lib/client-auth-token";
@@ -16,6 +18,7 @@ export interface HistoryRow {
   liuyao_id?: number;
   title?: string;
   source?: string | null;
+  fulfilled?: boolean | null;
   date?: string | null;
   month?: string | null;
   day?: string | null;
@@ -39,6 +42,7 @@ export interface HistoryListViewProps {
   loginNext: string;
   showUserFilter?: boolean;
   showOwnerMeta?: boolean;
+  adminFilters?: boolean;
 }
 
 function parsePage(value: string | null): number {
@@ -109,11 +113,13 @@ function HistoryListViewInner({
   description,
   loginNext,
   showUserFilter = false,
-  showOwnerMeta = false
+  showOwnerMeta = false,
+  adminFilters = false
 }: HistoryListViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const adminQuery = adminFilters ? adminReadingFilters(searchParams).toString() : "";
   const pageFromUrl = parsePage(searchParams.get("page"));
   const sizeFromUrl = parseSize(searchParams.get("size"));
   const qFromUrl = searchParams.get("q")?.trim() ?? "";
@@ -142,8 +148,8 @@ function HistoryListViewInner({
   }, [userIdFromUrl]);
 
   const replaceUrl = useCallback(
-    (next: { page: number; size: number; q: string; userId?: string }) => {
-      const qs = new URLSearchParams();
+    (next: { page: number; size: number; q: string; userId?: string; filters?: URLSearchParams }) => {
+      const qs = new URLSearchParams(next.filters?.toString() ?? adminQuery);
       if (next.page > 0) qs.set("page", String(next.page));
       if (next.size !== DEFAULT_PAGE_SIZE) qs.set("size", String(next.size));
       if (next.q) qs.set("q", next.q);
@@ -152,7 +158,7 @@ function HistoryListViewInner({
       const query = qs.toString();
       router.replace(query ? `${basePath}?${query}` : basePath);
     },
-    [router, basePath, showUserFilter, userIdFromUrl]
+    [router, basePath, showUserFilter, userIdFromUrl, adminQuery]
   );
 
   const load = useCallback(
@@ -173,6 +179,7 @@ function HistoryListViewInner({
           page: String(pageIndex),
           size: String(pageSize)
         });
+        new URLSearchParams(adminQuery).forEach((value, key) => qs.set(key, value));
         if (q) qs.set("q", q);
         if (showUserFilter && userId) qs.set("userId", userId);
 
@@ -238,7 +245,7 @@ function HistoryListViewInner({
         if (!signal.aborted) setLoading(false);
       }
     },
-    [router, apiPath, loginNext, showUserFilter, replaceUrl]
+    [router, apiPath, loginNext, showUserFilter, replaceUrl, adminQuery]
   );
 
   useEffect(() => {
@@ -320,10 +327,13 @@ function HistoryListViewInner({
     <div className="page page--narrow records-page">
       <div className="page-head">
         <div><p className="page-kicker">问卦卷宗</p><h1 className="page-title">{title}</h1><p className="page-subtitle">{description}</p></div>
-        <Link className="button" href="/">再起一卦</Link>
+        <Link className="button" href={adminFilters ? "/admin/history/import" : "/"}>{adminFilters ? "导入卦例" : "再起一卦"}</Link>
       </div>
       <div className="records-toolbar records-toolbar--real">
-          <form
+          {adminFilters ? (
+            <AdminReadingFilterForm key={adminQuery} query={adminQuery}
+              onApply={(filters) => replaceUrl({ page: 0, size: sizeFromUrl, q: "", filters })} />
+          ) : <form
             onSubmit={handleSearchSubmit}
             className="records-search"
           >
@@ -347,7 +357,7 @@ function HistoryListViewInner({
                 清除
               </button>
             ) : null}
-          </form>
+          </form>}
 
           {showUserFilter && (
             <form
@@ -419,7 +429,7 @@ function HistoryListViewInner({
                   ? row.username || (row.user_id != null ? `用户 ${row.user_id}` : "—")
                   : id != null ? `编号 ${id}` : "—";
                 const source = formatReadingSource(row.source);
-                const inner = <><span className="record-number">{String(idx + 1).padStart(2, "0")}</span><div className="record-question"><strong>{row.title?.trim() || "（无标题）"}</strong><span>{id != null ? `卦例 · ${id}` : "待补全"}</span><span className="record-source--compact"> · {source}</span></div><span className="record-cell">{formatReadingDate(row.date, row.month, row.day)}</span><span className="record-cell record-cell--method">{source}</span><span className="record-cell record-cell--status">{owner}</span><span className="record-arrow">→</span></>;
+                const inner = <><span className="record-number">{String(idx + 1).padStart(2, "0")}</span><div className="record-question"><strong>{row.title?.trim() || "（无标题）"}</strong><span>{id != null ? `卦例 · ${id}` : "待补全"}{adminFilters && (row.fulfilled === true ? " · 已应验" : row.fulfilled === false ? " · 未应验" : " · 未判断")}</span><span className="record-source--compact"> · {source}</span></div><span className="record-cell">{formatReadingDate(row.date, row.month, row.day)}</span><span className="record-cell record-cell--method">{source}</span><span className="record-cell record-cell--status">{owner}</span><span className="record-arrow">→</span></>;
 
                 return (
                   <div className="record-entry" key={key}>

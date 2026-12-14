@@ -508,3 +508,16 @@ body {
   .records-page .record-entry .record-row { grid-template-columns: 30px minmax(0, 1fr) 24px; }
   .real-detail-notes .feedback-actions .delete-gua__button { width: 100%; }
 }
+
+.reading-filter {
+  width: 100%;
+}
+.reading-filter__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px 14px;
+}
+.reading-filter__grid .field {
+  min-width: 0;
+  width: 100%;
+}

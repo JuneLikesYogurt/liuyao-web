@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -21,8 +20,6 @@ export default async function AdminHistoryPage() {
   }
 
   return (
-    <>
-    <div className="page"><Link className="button button--outline" href="/admin/history/import">导入卦例</Link></div>
     <HistoryListView
       basePath="/admin/history"
       apiPath="/api/admin/history"
@@ -31,7 +28,7 @@ export default async function AdminHistoryPage() {
       // description="全站起卦记录；可按标题或反馈记录搜索，点击条目可查看卦象详情。"
       loginNext="/admin/history"
       showOwnerMeta
+      adminFilters
     />
-    </>
   );
 }
