@@ -14,6 +14,7 @@ import {
   type YongshenRecord
 } from "@/lib/api";
 import { useYongshenTrendSelection } from "@/components/result/yongshen-trend-context";
+import { YongshenSelection } from "@/components/result/yongshen-selection";
 
 type MovingRow = {
   isMoving: boolean;
@@ -33,6 +34,7 @@ function recordsByYao(records: YongshenRecord[] | undefined) {
 
 export function BenGuaYongShenClient({
   liuyaoId,
+  initialSelectedYongshen,
   initialFeedback,
   initialYongshenRecords,
   liushouLabels,
@@ -44,6 +46,7 @@ export function BenGuaYongShenClient({
   bianName
 }: {
   liuyaoId: string;
+  initialSelectedYongshen: number[];
   initialFeedback: GuaFeedbackFields;
   initialYongshenRecords?: YongshenRecord[] | null;
   liushouLabels: string[];
@@ -173,6 +176,7 @@ export function BenGuaYongShenClient({
       </section>
 
       <GuaFeedbackPanel
+        formalSelection={<YongshenSelection id={liuyaoId} initial={initialSelectedYongshen} />}
         yongshen={outcomeYao}
         liuqin={outcomeYao != null ? liuqinForYao(outcomeYao) : undefined}
         countValue={countValue}

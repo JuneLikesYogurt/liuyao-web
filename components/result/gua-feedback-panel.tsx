@@ -15,6 +15,7 @@ import { DIZHI_12 } from "@/lib/dizhi";
 import { yaoWeiLabel } from "@/lib/yao-wei";
 
 export function GuaFeedbackPanel({
+  formalSelection,
   yongshen,
   liuqin,
   countValue,
@@ -31,6 +32,7 @@ export function GuaFeedbackPanel({
   onRecalculate,
   onSave
 }: {
+  formalSelection: ReactNode;
   yongshen: number | null;
   liuqin?: string;
   countValue: number | null;
@@ -59,6 +61,7 @@ export function GuaFeedbackPanel({
               <h2 className="section-title">用神提示</h2>
             </div>
           </div>
+          {formalSelection}
           {showYongshenSection ? (
             <div className="real-yongshen-hint__body">
               <p className="real-feedback__current">

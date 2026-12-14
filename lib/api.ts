@@ -274,6 +274,7 @@ export interface GuaInfo {
 }
 
 export interface LiuYaoDetail extends Partial<GuaFeedbackFields> {
+  selected_yongshen?: number[];
   liuyao_id: number;
   title: string | null;
   source?: string | null;
