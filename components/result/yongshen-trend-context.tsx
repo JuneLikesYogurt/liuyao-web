@@ -10,7 +10,7 @@ import {
 } from "react";
 
 export type YongshenTrendSelection = {
-  /** 已确认并完成计算的爻位；未点选时为 null */
+  /** 当前查看的爻位；未点选时为 null */
   yao: number | null;
   countValue: number | null;
   calcLoading: boolean;

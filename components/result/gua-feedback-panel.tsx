@@ -62,7 +62,7 @@ export function GuaFeedbackPanel({
           {showYongshenSection ? (
             <div className="real-yongshen-hint__body">
               <p className="real-feedback__current">
-                当前用神：{yaoWeiLabel(yongshen)} · {liuqin ?? "—"}
+                当前爻位：{yaoWeiLabel(yongshen)} · {liuqin ?? "—"}
               </p>
               <div className="real-feedback__count">
                 <span>
@@ -88,7 +88,7 @@ export function GuaFeedbackPanel({
               </div>
             </div>
           ) : (
-            <p className="trend-empty">点选本卦某一爻，确认后显示用神计数。</p>
+            <p className="trend-empty">点选本卦任一爻，查看该爻的计数和趋势。</p>
           )}
         </section>
       </FeedbackSlot>

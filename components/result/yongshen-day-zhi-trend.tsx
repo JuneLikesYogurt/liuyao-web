@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import { useYongshenTrendSelection } from "@/components/result/yongshen-trend-context";
+import { yaoWeiLabel } from "@/lib/yao-wei";
 import {
   fetchCountYongshenGrid,
   type CountYongshenGridResult
@@ -364,23 +365,25 @@ export function YongshenDayZhiTrend({ liuyaoId }: { liuyaoId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [selectedMonthIndex, setSelectedMonthIndex] = useState(0);
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
-  const fetchedKeyRef = useRef<string | null>(null);
+  const requests = useRef(new Map<string, Promise<CountYongshenGridResult>>());
 
   const requestKey =
     yao != null && countValue != null ? `${liuyaoId}:${yao}:${countValue}` : null;
 
   useEffect(() => {
     if (requestKey == null || calcLoading || yao == null) return;
-    if (fetchedKeyRef.current === requestKey) return;
-
     const yongshen = yao;
     let cancelled = false;
     setLoading(true);
     setError(null);
-    void fetchCountYongshenGrid({ liuyaoId, yongshen })
+    let request = requests.current.get(requestKey);
+    if (!request) {
+      request = fetchCountYongshenGrid({ liuyaoId, yongshen });
+      requests.current.set(requestKey, request);
+    }
+    void request
       .then((result) => {
         if (cancelled) return;
-        fetchedKeyRef.current = requestKey;
         setPayload(result);
         setPayloadKey(requestKey);
         const mi = dizhiIndex(result.month_zhi);
@@ -389,8 +392,8 @@ export function YongshenDayZhiTrend({ liuyaoId }: { liuyaoId: string }) {
         setSelectedDayIndex(di >= 0 ? di : 0);
       })
       .catch((e: unknown) => {
+        if (requests.current.get(requestKey) === request) requests.current.delete(requestKey);
         if (cancelled) return;
-        fetchedKeyRef.current = null;
         setPayload(null);
         setPayloadKey(null);
         setError(e instanceof Error ? e.message : "加载趋势失败");
@@ -434,11 +437,12 @@ export function YongshenDayZhiTrend({ liuyaoId }: { liuyaoId: string }) {
         <div>
           <p className="page-kicker">时势</p>
           <h2 className="section-title">日月地支趋势</h2>
+          {yao != null && <p>当前爻位：{yaoWeiLabel(yao)}</p>}
         </div>
       </div>
 
       {showPrompt ? (
-        <p className="trend-empty">请先点选用神并完成计算</p>
+        <p className="trend-empty">{yao == null ? "请点选本卦任一爻" : "此爻暂无趋势数据"}</p>
       ) : showLoading ? (
         <p className="trend-empty">加载中…</p>
       ) : error && !showChart ? (
