@@ -4,6 +4,7 @@ export interface CastLiuYaoParams {
   title: string;
   date: string;
   result: string;
+  source?: "web_cast" | "web_entry";
 }
 
 export interface CastLiuYaoResult {
@@ -275,6 +276,7 @@ export interface GuaInfo {
 export interface LiuYaoDetail extends Partial<GuaFeedbackFields> {
   liuyao_id: number;
   title: string | null;
+  source?: string | null;
   date: string | null;
   year: string | null;
   month: string | null;

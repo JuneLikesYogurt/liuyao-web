@@ -1148,7 +1148,9 @@ import * as THREE from "./vendor/three.module.js";
     state.cast.panError = "";
     state.cast.generating = true;
     render({ preserveScroll: true });
-    document.dispatchEvent(new CustomEvent("guanyao:open-reading"));
+    document.dispatchEvent(new CustomEvent("guanyao:open-reading", {
+      detail: { source: manual ? "web_entry" : "web_cast" }
+    }));
   }
 
   document.addEventListener("guanyao:reading-failed", (event) => {

@@ -35,7 +35,7 @@
 | 能力 | 后端路径（摘要） | 前端侧 |
 |------|------------------|--------|
 | 注册 / 登录 | `POST /auth/register`、`POST /auth/login` | `/api/auth/*` 或直连 |
-| 起卦入库 | Spring：`POST /?title&date&result`（**仅 query**，需 JWT） | 浏览器：`POST /api/cast`，**JSON body** `{ title, date, result }`（`public/prototype/bridge.js`）；Route 读 JSON 后拼 query 调 Spring；`Authorization` 透传（见 `app/api/cast/route.ts`） |
+| 起卦入库 | Spring：`POST /?title&date&result&source`（**仅 query**，需 JWT） | 浏览器：`POST /api/cast`，**JSON body** `{ title, date, result, source }`（`public/prototype/bridge.js`）；Route 读 JSON 后拼 query 调 Spring；`Authorization` 透传（见 `app/api/cast/route.ts`） |
 | 卦象详情 | `GET /result?liuyao_id=`（需 JWT，仅记录所属用户） | `GET /api/result`；Route 与 `getLiuYaoDetail` 转发 **`Authorization: Bearer`**（服务端由 **`token` cookie** 注入） |
 | 用神计数 | `GET /result/countYongshen`（需 JWT，仅记录所属用户） | `GET /api/result/count-yongshen` → `{ value }`；浏览器经 `fetchCountYongshen` 带 Bearer |
 | 用神反馈 | `PUT /result/feedback`（需 JWT，本人或 ADMIN） | `PUT /api/result/feedback`；JSON 包含 `liuyao_id`、`yongshen`、`feedback_correct` 和五个整卦反馈字段，清空传 `null`。成功 **204** |

@@ -478,6 +478,7 @@ body {
 .records-page .record-entry:last-child { border-bottom: 0; }
 .records-page .record-entry .record-row,
 .records-page .record-entry .record-head { border-bottom: 0; }
+.records-page .record-source--compact { display: none; }
 .delete-gua__button { padding-inline: 9px; }
 .delete-gua p { margin-block: 4px 0; font-size: 12px; }
 .real-feedback__timing { min-width: 0; border: 0; margin: 0; padding: 0; }
@@ -495,6 +496,7 @@ body {
   .records-page .record-entry .record-row,
   .records-page .record-entry .record-head { grid-template-columns: 34px minmax(0, 1fr) 126px 92px 24px; }
   .records-page .record-entry .record-cell--method { display: none; }
+  .records-page .record-source--compact { display: inline; }
 }
 
 @media (max-width: 680px) {

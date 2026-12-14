@@ -25,12 +25,14 @@ export async function POST(req: Request) {
     title?: string;
     date?: string;
     result?: string;
+    source?: string;
   };
 
   const url = new URL(getBackendBaseUrl());
   url.searchParams.set("title", body.title ?? "");
   url.searchParams.set("date", body.date ?? "");
   url.searchParams.set("result", body.result ?? "");
+  if (body.source) url.searchParams.set("source", body.source);
 
   const headers = await sessionAuthHeaders(req);
 

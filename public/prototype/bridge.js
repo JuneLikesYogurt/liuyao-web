@@ -44,7 +44,7 @@ function currentCastDate() {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 }
 
-async function persistCast() {
+async function persistCast(source) {
   const reading = readCompletedCast();
   if (!reading) throw new Error("尚未取得完整六爻");
   const token = readAuthToken();
@@ -62,7 +62,8 @@ async function persistCast() {
     body: JSON.stringify({
       title: reading.question ?? "",
       date: currentCastDate(),
-      result: reading.lines.slice().reverse().join("")
+      result: reading.lines.slice().reverse().join(""),
+      source
     })
   });
 
@@ -96,11 +97,11 @@ new MutationObserver(updateRealIdentity).observe(document.body, {
 });
 updateRealIdentity();
 
-function startReading() {
+function startReading(source) {
   const trigger = document.querySelector("[data-cast-main-action], [data-manual-submit]");
   if (trigger) trigger.disabled = true;
 
-  void persistCast()
+  void persistCast(source)
     .then((id) => {
       if (id) top.location.assign(`/result?liuyao_id=${encodeURIComponent(id)}`);
     })
@@ -111,8 +112,8 @@ function startReading() {
     });
 }
 
-document.addEventListener("guanyao:open-reading", () => {
-  startReading();
+document.addEventListener("guanyao:open-reading", (event) => {
+  startReading(event.detail?.source);
 });
 
 document.addEventListener("click", (event) => {
