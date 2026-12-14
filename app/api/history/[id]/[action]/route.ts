@@ -7,7 +7,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string; action: string }> }
 ) {
   const { id, action } = await params;
-  if (action !== "yongshen") return new Response(null, { status: 404 });
+  if (action !== "yongshen" && action !== "chart") return new Response(null, { status: 404 });
   if (!/^\d+$/.test(id) || Number(id) < 1 || Number(id) > 2147483647) {
     return Response.json({ error: "invalid_id" }, { status: 400 });
   }

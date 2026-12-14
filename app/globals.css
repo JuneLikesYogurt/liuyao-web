@@ -275,6 +275,9 @@ body {
 .real-feedback__count strong { color: var(--ink-950); font-family: var(--font-data); }
 .real-feedback__small { min-height: 34px; padding-inline: 11px; font-size: 11px; }
 .real-feedback .feedback-choices { margin: 8px 0 0; }
+.real-yongshen-hint .feedback-choices { flex-wrap: wrap; }
+.chart-time-editor { width: 100%; margin-top: 12px; }
+.chart-time-editor form { margin-top: 10px; }
 .real-feedback .choice { min-height: 38px; }
 .real-feedback__foot { display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 14px 19px 19px; border-top: 1px solid var(--border); }
 .real-detail-notes .real-feedback__foot { padding-inline: 0; }

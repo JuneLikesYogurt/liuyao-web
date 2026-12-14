@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { DeleteGuaButton } from "@/components/history/delete-gua-button";
 import { BenGuaDetailContent } from "@/components/result/ben-gua-detail";
+import { ChartTimeEditor } from "@/components/result/chart-time-editor";
 import { YongshenDayZhiTrend } from "@/components/result/yongshen-day-zhi-trend";
 import { YongshenTrendProvider } from "@/components/result/yongshen-trend-context";
 import { isAdminSession, TOKEN_COOKIE, USER_ROLE_COOKIE } from "@/lib/auth-cookie";
@@ -38,10 +39,11 @@ async function ResultPage({ searchParams }: ResultPageProps) {
 
   const detail = await getLiuYaoDetail(liuyaoId);
   const cookieStore = await cookies();
-  const returnTo = isAdminSession(
+  const isAdmin = isAdminSession(
     cookieStore.get(TOKEN_COOKIE)?.value,
     cookieStore.get(USER_ROLE_COOKIE)?.value
-  ) ? "/admin/history" : "/history";
+  );
+  const returnTo = isAdmin ? "/admin/history" : "/history";
   const moving = parseMoving(detail.mingdong);
   const benguaGuaId = detail.bengua?.gua_id ?? "";
   const bianguaGuaId = detail.biangua?.gua_id ?? "";
@@ -49,7 +51,7 @@ async function ResultPage({ searchParams }: ResultPageProps) {
   return (
     <div className="page detail-page real-detail-page">
       <nav className="detail-index" aria-label="卦例页内导航"><div className="detail-index__inner"><a className="detail-index__link" href="#pan" aria-current="true">天机六爻</a><a className="detail-index__link" href="#yongshen-hint">用神提示</a><a className="detail-index__link" href="#trend">日月趋势</a><a className="detail-index__link" href="#feedback">本卦反馈</a></div></nav>
-      <YongshenTrendProvider>
+      <YongshenTrendProvider key={liuyaoId}>
       <div className="detail-grid">
         <aside className="reading-board" aria-label="排盘结果">
           <div className="reading-board__title"><div className="reading-board__folio"><span>天机六爻</span><i>{formatReadingSource(detail.source)}</i></div>{detail.title?.trim() ? <h1 className="reading-board__question">{detail.title}</h1> : null}<div className="reading-board__meta"><span>{formatReadingDate(detail.date, detail.month, detail.day)}</span></div></div>
@@ -66,6 +68,7 @@ async function ResultPage({ searchParams }: ResultPageProps) {
           ) : <div className="empty-state"><strong>排盘数据尚未返回</strong></div>}
           </div>
           <div className="board-foot"><span>动爻：{moving.length ? moving.join("、") : "无"}</span></div>
+          {isAdmin && <ChartTimeEditor id={liuyaoId} timing={detail} />}
         </aside>
         <article className="detail-content real-detail-notes">
           <div id="yongshen-hint-slot" />
