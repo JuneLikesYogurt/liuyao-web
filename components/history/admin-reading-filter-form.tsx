@@ -39,13 +39,13 @@ export function AdminReadingFilterForm({ query, onApply }: {
           </label>
         ))}
         {SELECTS.map(({ name, label, options }) => (
-          <label className="field-wrap" key={name}>
-            <span className="field-label">{label}</span>
-            <select name={name} className="field" defaultValue={current.get(name) ?? ""}>
+          <div className="field-wrap" key={name}>
+            <label className="field-label" htmlFor={`reading-filter-${name}`}>{label}</label>
+            <select id={`reading-filter-${name}`} name={name} className="field" defaultValue={current.get(name) ?? ""}>
               <option value="">全部</option>
               {Object.entries(options).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
             </select>
-          </label>
+          </div>
         ))}
       </div>
       <div className="feedback-choices">

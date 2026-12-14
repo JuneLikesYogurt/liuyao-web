@@ -327,9 +327,15 @@ function HistoryListViewInner({
     <div className="page page--narrow records-page">
       <div className="page-head">
         <div><p className="page-kicker">问卦卷宗</p><h1 className="page-title">{title}</h1><p className="page-subtitle">{description}</p></div>
-        <Link className="button" href={adminFilters ? "/admin/history/import" : "/"}>{adminFilters ? "导入卦例" : "再起一卦"}</Link>
+        {!adminFilters && <Link className="button" href="/">再起一卦</Link>}
       </div>
       <div className="records-toolbar records-toolbar--real">
+        {adminFilters && (
+          <div className="feedback-choices">
+            <Link className="button button--outline" href="/admin/history/import">导入卦例</Link>
+            <Link className="button button--outline" href={"/admin/history/export" + (adminQuery ? "?" + adminQuery : "")}>导出卦例</Link>
+          </div>
+        )}
           {adminFilters ? (
             <AdminReadingFilterForm key={adminQuery} query={adminQuery}
               onApply={(filters) => replaceUrl({ page: 0, size: sizeFromUrl, q: "", filters })} />
