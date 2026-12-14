@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -20,6 +21,8 @@ export default async function AdminHistoryPage() {
   }
 
   return (
+    <>
+    <div className="page"><Link className="button button--outline" href="/admin/history/import">导入卦例</Link></div>
     <HistoryListView
       basePath="/admin/history"
       apiPath="/api/admin/history"
@@ -29,5 +32,6 @@ export default async function AdminHistoryPage() {
       loginNext="/admin/history"
       showOwnerMeta
     />
+    </>
   );
 }
