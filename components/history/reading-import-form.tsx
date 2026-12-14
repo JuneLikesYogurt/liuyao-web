@@ -68,9 +68,9 @@ export function ReadingImportForm() {
         <p>同一文件可录入自摇和古籍，每批最多 100 条、512 KiB。六爻从初爻到上爻。</p>
         <details>
           <summary>模板填写说明</summary>
-          <p>title 为所问。source 可填自摇或古籍，古籍须填 source_ref（出处）。</p>
-          <p>date 填北京时间。公历留空时须填 month_branch（月支）和 day_ganzhi（日干支），xunkong 可留空。</p>
-          <p>yao_1 至 yao_6 填老阴、少阳、少阴、老阳或 0–3。正式用神可填 1|4，实际和预测应期的各列可选填一个地支。</p>
+          <p>所问必填。来源可填自摇或古籍，古籍须填古籍出处。</p>
+          <p>起卦时间填北京时间（YYYY-MM-DD HH:mm）。留空时须填月建和日辰。月建可填月支或月柱，日辰填完整日干支，旬空可留空。</p>
+          <p>初爻至上爻填老阴、少阳、少阴、老阳或 0–3。正式用神可填 1|4，预测应期和实际应期的各列可选填一个地支。</p>
         </details>
         <form onSubmit={(event) => void upload(event)} className="real-feedback__body">
           <label className="field-wrap">
