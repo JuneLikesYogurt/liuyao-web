@@ -40,7 +40,6 @@ export interface HistoryListViewProps {
   title: string;
   description: string;
   loginNext: string;
-  showUserFilter?: boolean;
   showOwnerMeta?: boolean;
   adminFilters?: boolean;
 }
@@ -56,14 +55,6 @@ function parseSize(value: string | null): number {
   return PAGE_SIZE_OPTIONS.includes(n as (typeof PAGE_SIZE_OPTIONS)[number])
     ? n
     : DEFAULT_PAGE_SIZE;
-}
-
-function parseUserId(value: string | null): string {
-  if (!value) return "";
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  const n = Number.parseInt(trimmed, 10);
-  return Number.isFinite(n) && n > 0 ? String(n) : "";
 }
 
 function buildPageJumpItems(
@@ -112,7 +103,6 @@ function HistoryListViewInner({
   title,
   description,
   loginNext,
-  showUserFilter = false,
   showOwnerMeta = false,
   adminFilters = false
 }: HistoryListViewProps) {
@@ -123,7 +113,6 @@ function HistoryListViewInner({
   const pageFromUrl = parsePage(searchParams.get("page"));
   const sizeFromUrl = parseSize(searchParams.get("size"));
   const qFromUrl = searchParams.get("q")?.trim() ?? "";
-  const userIdFromUrl = showUserFilter ? parseUserId(searchParams.get("userId")) : "";
 
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [items, setItems] = useState<HistoryRow[]>([]);
@@ -132,37 +121,25 @@ function HistoryListViewInner({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchInput, setSearchInput] = useState(qFromUrl);
-  const [userIdInput, setUserIdInput] = useState(userIdFromUrl);
-
-  const queryKey = useMemo(
-    () => `${pageFromUrl}|${sizeFromUrl}|${qFromUrl}|${userIdFromUrl}`,
-    [pageFromUrl, sizeFromUrl, qFromUrl, userIdFromUrl]
-  );
 
   useEffect(() => {
     setSearchInput(qFromUrl);
   }, [qFromUrl]);
 
-  useEffect(() => {
-    setUserIdInput(userIdFromUrl);
-  }, [userIdFromUrl]);
-
   const replaceUrl = useCallback(
-    (next: { page: number; size: number; q: string; userId?: string; filters?: URLSearchParams }) => {
+    (next: { page: number; size: number; q: string; filters?: URLSearchParams }) => {
       const qs = new URLSearchParams(next.filters?.toString() ?? adminQuery);
       if (next.page > 0) qs.set("page", String(next.page));
       if (next.size !== DEFAULT_PAGE_SIZE) qs.set("size", String(next.size));
       if (next.q) qs.set("q", next.q);
-      const userId = next.userId ?? userIdFromUrl;
-      if (showUserFilter && userId) qs.set("userId", userId);
       const query = qs.toString();
       router.replace(query ? `${basePath}?${query}` : basePath);
     },
-    [router, basePath, showUserFilter, userIdFromUrl, adminQuery]
+    [router, basePath, adminQuery]
   );
 
   const load = useCallback(
-    async (pageIndex: number, pageSize: number, q: string, userId: string, signal: AbortSignal) => {
+    async (pageIndex: number, pageSize: number, q: string, signal: AbortSignal) => {
       const token = getClientAuthToken();
 
       if (!token) {
@@ -181,7 +158,6 @@ function HistoryListViewInner({
         });
         new URLSearchParams(adminQuery).forEach((value, key) => qs.set(key, value));
         if (q) qs.set("q", q);
-        if (showUserFilter && userId) qs.set("userId", userId);
 
         const res = await fetch(`${apiPath}?${qs.toString()}`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -221,7 +197,7 @@ function HistoryListViewInner({
 
         const rows = Array.isArray(data.content) ? data.content : [];
         if (rows.length === 0 && pageIndex > 0 && pageIndex >= (data.totalPages ?? 0)) {
-          replaceUrl({ page: pageIndex - 1, size: pageSize, q, userId });
+          replaceUrl({ page: pageIndex - 1, size: pageSize, q });
           return;
         }
         setItems(rows);
@@ -245,22 +221,21 @@ function HistoryListViewInner({
         if (!signal.aborted) setLoading(false);
       }
     },
-    [router, apiPath, loginNext, showUserFilter, replaceUrl, adminQuery]
+    [router, apiPath, loginNext, replaceUrl, adminQuery]
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    void load(pageFromUrl, sizeFromUrl, qFromUrl, userIdFromUrl, controller.signal);
+    void load(pageFromUrl, sizeFromUrl, qFromUrl, controller.signal);
     return () => controller.abort();
-  }, [load, queryKey, pageFromUrl, sizeFromUrl, qFromUrl, userIdFromUrl, refreshVersion]);
+  }, [load, pageFromUrl, sizeFromUrl, qFromUrl, refreshVersion]);
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     replaceUrl({
       page: 0,
       size: sizeFromUrl,
-      q: searchInput.trim(),
-      userId: showUserFilter ? parseUserId(userIdInput) : ""
+      q: searchInput.trim()
     });
   };
 
@@ -269,18 +244,7 @@ function HistoryListViewInner({
     replaceUrl({
       page: 0,
       size: sizeFromUrl,
-      q: "",
-      userId: showUserFilter ? userIdFromUrl : ""
-    });
-  };
-
-  const handleClearUserFilter = () => {
-    setUserIdInput("");
-    replaceUrl({
-      page: 0,
-      size: sizeFromUrl,
-      q: qFromUrl,
-      userId: ""
+      q: ""
     });
   };
 
@@ -288,8 +252,7 @@ function HistoryListViewInner({
     replaceUrl({
       page: 0,
       size: nextSize,
-      q: qFromUrl,
-      userId: userIdFromUrl
+      q: qFromUrl
     });
   };
 
@@ -300,11 +263,10 @@ function HistoryListViewInner({
       replaceUrl({
         page: nextPage,
         size: sizeFromUrl,
-        q: qFromUrl,
-        userId: userIdFromUrl
+        q: qFromUrl
       });
     },
-    [replaceUrl, sizeFromUrl, qFromUrl, userIdFromUrl, totalPages]
+    [replaceUrl, sizeFromUrl, qFromUrl, totalPages]
   );
 
   const pageJumpItems = useMemo(
@@ -319,9 +281,7 @@ function HistoryListViewInner({
     ? "加载中…"
     : qFromUrl
       ? `共 ${totalElements} 条匹配「${qFromUrl}」`
-      : showUserFilter && userIdFromUrl
-        ? `共 ${totalElements} 条（用户 ${userIdFromUrl}）`
-        : `共 ${totalElements} 条记录`;
+      : `共 ${totalElements} 条记录`;
 
   return (
     <div className="page page--narrow records-page">
@@ -364,32 +324,6 @@ function HistoryListViewInner({
               </button>
             ) : null}
           </form>}
-
-          {showUserFilter && (
-            <form
-              onSubmit={handleSearchSubmit}
-              className="records-search"
-            >
-              <input className="field"
-                type="text"
-                inputMode="numeric"
-                value={userIdInput}
-                onChange={(e) => setUserIdInput(e.target.value)}
-                placeholder="按用户编号筛选（留空为全站）"
-                aria-label="按用户编号筛选"
-              />
-              <button className="button button--outline" type="submit" disabled={loading}>筛选用户</button>
-              {userIdFromUrl ? (
-                <button className="button button--ghost"
-                  type="button"
-                  disabled={loading}
-                  onClick={handleClearUserFilter}
-                >
-                  清除用户
-                </button>
-              ) : null}
-            </form>
-          )}
 
           <div className="records-meta">
             <p>{countLabel}</p>

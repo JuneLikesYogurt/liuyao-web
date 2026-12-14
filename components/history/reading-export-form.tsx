@@ -10,15 +10,14 @@ export type ExportOptions = { total: number; fields: Field[] };
 
 const PREFERENCE = "liuyao-reading-export-columns";
 const LABELS: Record<string, string> = {
-  title: "标题", date_from: "起始日期", date_to: "结束日期", date_presence: "公历",
-  month_branch: "月支", day_ganzhi: "日干支", source: "来源", user_id: "用户编号",
-  fulfilled: "整卦应验", q: "搜索", has_feedback: "有反馈"
+  title: "标题", date_from: "起始日期", date_to: "结束日期",
+  month_branch: "月支", day_branch: "日支", source: "来源", name: "用户名称",
+  fulfilled: "是否应验", q: "搜索", has_feedback: "有反馈"
 };
 
 function filterValue(key: string, value: string): string {
   if (key === "source") return formatReadingSource(value);
   if (key === "fulfilled") return value === "true" ? "已应验" : value === "false" ? "未应验" : "未判断";
-  if (key === "date_presence") return value === "missing" ? "无公历时间" : "有公历时间";
   if (key === "has_feedback") return value === "true" ? "有" : "无";
   return value;
 }
