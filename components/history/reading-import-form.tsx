@@ -69,7 +69,8 @@ export function ReadingImportForm() {
         <details>
           <summary>模板填写说明</summary>
           <p>所问必填。来源可填自摇或古籍，古籍须填古籍出处。</p>
-          <p>起卦时间填北京时间（YYYY-MM-DD HH:mm）。留空时须填月建和日辰。月建可填月支或月柱，日辰填完整日干支，旬空可留空。</p>
+          <p>年柱、月建、日辰、时柱均可填地支或完整干支。起卦时间填北京时间（YYYY-MM-DD HH:mm），系统会核对已填的四柱。</p>
+          <p>起卦时间留空时，月建和日辰必填，年柱和时柱可留空。日辰只填地支时，须填写旬空。</p>
           <p>初爻至上爻填老阴、少阳、少阴、老阳或 0–3。正式用神可填 1|4，预测应期和实际应期的各列可选填一个地支。</p>
         </details>
         <form onSubmit={(event) => void upload(event)} className="real-feedback__body">

@@ -40,7 +40,7 @@ export function ChartTimeEditor({ id, timing }: { id: string; timing: ChartTime 
         body: JSON.stringify(payload)
       });
       if (!response.ok) {
-        setError(response.status === 400 ? "请核对起卦时间或干支，旬空须与日干支一致。" : "更正失败，请重试。");
+        setError(response.status === 400 ? "请核对起卦时间或干支，并确认旬空与日辰相符。" : "更正失败，请重试。");
         return;
       }
       window.location.reload();
@@ -71,7 +71,7 @@ export function ChartTimeEditor({ id, timing }: { id: string; timing: ChartTime 
                 <input className="field" value={month} maxLength={2} required onChange={(event) => setMonth(event.target.value)} />
               </label>
               <label className="field-wrap">
-                <span className="field-label">日干支</span>
+                <span className="field-label">日支或日柱</span>
                 <input className="field" value={day} maxLength={2} required onChange={(event) => {
                   setDay(event.target.value);
                   setXunkong("");
@@ -79,7 +79,9 @@ export function ChartTimeEditor({ id, timing }: { id: string; timing: ChartTime 
               </label>
               <label className="field-wrap">
                 <span className="field-label">旬空</span>
-                <input className="field" value={xunkong} maxLength={2} placeholder="留空自动推导" onChange={(event) => setXunkong(event.target.value)} />
+                <input className="field" value={xunkong} maxLength={2} required={day.trim().length === 1}
+                  placeholder={day.trim().length === 1 ? "只填日支时必填" : "留空自动推导"}
+                  onChange={(event) => setXunkong(event.target.value)} />
               </label>
             </>
           )}
