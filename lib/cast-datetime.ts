@@ -62,6 +62,16 @@ export function formatDisplayDateTime(value: string | null | undefined): string 
   return `${pick("year")}-${pick("month")}-${pick("day")} ${pick("hour")}:${pick("minute")}:${pick("second")}`;
 }
 
+export function formatReadingDate(
+  date: string | null | undefined,
+  month?: string | null,
+  day?: string | null
+): string {
+  if (date?.trim()) return formatDisplayDateTime(date);
+  const timing = [month && `${month}月`, day && `${day}日`].filter(Boolean);
+  return timing.length ? timing.join(" · ") : "—";
+}
+
 /** 可解析且不过晚于当前时刻（容差 1 分钟） */
 export function isValidManualCastDatetimeLocal(value: string): boolean {
   const castStr = datetimeLocalToCastString(value);

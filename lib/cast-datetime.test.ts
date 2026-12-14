@@ -4,6 +4,7 @@ import {
   datetimeLocalToCastString,
   formatCastDateTime,
   formatDisplayDateTime,
+  formatReadingDate,
   isValidManualCastDatetimeLocal,
   parseCastDateTime
 } from "./cast-datetime";
@@ -43,5 +44,11 @@ describe("cast-datetime", () => {
     expect(isValidManualCastDatetimeLocal(`${y}-${m}-${d}T${h}:${min}`)).toBe(
       false
     );
+  });
+
+  it("falls back to the recorded month and day when there is no Gregorian time", () => {
+    expect(formatReadingDate(null, "辰", "戊子")).toBe("辰月 · 戊子日");
+    expect(formatReadingDate("2026-10-19T06:46:00Z", "辰", "戊子")).toBe("2026-10-19 14:46:00");
+    expect(formatReadingDate(null, null, null)).toBe("—");
   });
 });

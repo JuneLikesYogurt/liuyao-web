@@ -1,3 +1,5 @@
+import { beijingCastDate } from "./beijing-time.js";
+
 const READING_KEY = "guanyao-ui-latest-reading-v1";
 const DRAFT_KEY = "guanyao-ui-draft-v1";
 const SERVER_ID_KEY = "guanyao-ui-latest-server-id";
@@ -38,12 +40,6 @@ function readCompletedCast() {
   }
 }
 
-function currentCastDate() {
-  const now = new Date();
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-}
-
 async function persistCast(source) {
   const reading = readCompletedCast();
   if (!reading) throw new Error("尚未取得完整六爻");
@@ -53,6 +49,11 @@ async function persistCast(source) {
     return null;
   }
 
+  const manualDate = source === "web_entry" && reading.dateTime
+    ? reading.dateTime.replace("T", " ")
+    : "";
+  const date = manualDate ? (manualDate.length === 16 ? `${manualDate}:00` : manualDate) : beijingCastDate();
+
   const response = await fetch("/api/cast", {
     method: "POST",
     headers: {
@@ -61,7 +62,7 @@ async function persistCast(source) {
     },
     body: JSON.stringify({
       title: reading.question ?? "",
-      date: currentCastDate(),
+      date,
       result: reading.lines.slice().reverse().join(""),
       source
     })

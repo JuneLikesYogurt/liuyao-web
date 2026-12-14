@@ -1,4 +1,5 @@
 import * as THREE from "./vendor/three.module.js";
+import { beijingCastDate } from "./beijing-time.js";
 
 (() => {
   "use strict";
@@ -1052,9 +1053,7 @@ import * as THREE from "./vendor/three.module.js";
     const question = (input?.value || state.cast.question).trim();
     state.cast.question = question;
     state.cast.method = method;
-    const now = new Date();
-    const pad = (value) => String(value).padStart(2, "0");
-    state.cast.dateTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    state.cast.dateTime = beijingCastDate().slice(0, 16).replace(" ", "T");
     state.cast.started = true;
     state.manualPicker = null;
     state.summaryOpen = false;

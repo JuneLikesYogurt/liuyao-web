@@ -6,7 +6,7 @@ import { BenGuaDetailContent } from "@/components/result/ben-gua-detail";
 import { YongshenDayZhiTrend } from "@/components/result/yongshen-day-zhi-trend";
 import { YongshenTrendProvider } from "@/components/result/yongshen-trend-context";
 import { isAdminSession, TOKEN_COOKIE, USER_ROLE_COOKIE } from "@/lib/auth-cookie";
-import { formatDisplayDateTime } from "@/lib/cast-datetime";
+import { formatReadingDate } from "@/lib/cast-datetime";
 import { getLiuYaoDetail } from "@/lib/get-liuyao-detail";
 import { formatReadingSource } from "@/lib/reading-source";
 
@@ -52,8 +52,8 @@ async function ResultPage({ searchParams }: ResultPageProps) {
       <YongshenTrendProvider>
       <div className="detail-grid">
         <aside className="reading-board" aria-label="排盘结果">
-          <div className="reading-board__title"><div className="reading-board__folio"><span>天机六爻</span><i>{formatReadingSource(detail.source)}</i></div>{detail.title?.trim() ? <h1 className="reading-board__question">{detail.title}</h1> : null}<div className="reading-board__meta"><span>{formatDisplayDateTime(detail.date)}</span></div></div>
-          <div className="pillars">{[["年柱", detail.year],["月柱", detail.month],["日柱", detail.day],["时柱", detail.hour],["旬空", detail.xunkong]].map(([label, value]) => <div className="pillar-cell" key={label}><strong>{value ?? "—"}</strong><small>{label}</small></div>)}</div>
+          <div className="reading-board__title"><div className="reading-board__folio"><span>天机六爻</span><i>{formatReadingSource(detail.source)}</i></div>{detail.title?.trim() ? <h1 className="reading-board__question">{detail.title}</h1> : null}<div className="reading-board__meta"><span>{formatReadingDate(detail.date, detail.month, detail.day)}</span></div></div>
+          <div className="pillars">{[["年柱", detail.year],[detail.date ? "月柱" : "月建", detail.month],[detail.date ? "日柱" : "日辰", detail.day],["时柱", detail.hour],["旬空", detail.xunkong]].map(([label, value]) => <div className="pillar-cell" key={label}><strong>{value ?? "—"}</strong><small>{label}</small></div>)}</div>
           <div className="real-pan" id="pan">
           {detail.bengua ? (
             <BenGuaDetailContent

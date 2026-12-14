@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 import { DeleteGuaButton } from "@/components/history/delete-gua-button";
-import { formatDisplayDateTime } from "@/lib/cast-datetime";
+import { formatReadingDate } from "@/lib/cast-datetime";
 import { getClientAuthToken } from "@/lib/client-auth-token";
 import { formatReadingSource } from "@/lib/reading-source";
 
@@ -16,7 +16,9 @@ export interface HistoryRow {
   liuyao_id?: number;
   title?: string;
   source?: string | null;
-  date?: string;
+  date?: string | null;
+  month?: string | null;
+  day?: string | null;
   user_id?: number;
   username?: string;
 }
@@ -417,7 +419,7 @@ function HistoryListViewInner({
                   ? row.username || (row.user_id != null ? `用户 ${row.user_id}` : "—")
                   : id != null ? `编号 ${id}` : "—";
                 const source = formatReadingSource(row.source);
-                const inner = <><span className="record-number">{String(idx + 1).padStart(2, "0")}</span><div className="record-question"><strong>{row.title?.trim() || "（无标题）"}</strong><span>{id != null ? `卦例 · ${id}` : "待补全"}</span><span className="record-source--compact"> · {source}</span></div><span className="record-cell">{formatDisplayDateTime(row.date)}</span><span className="record-cell record-cell--method">{source}</span><span className="record-cell record-cell--status">{owner}</span><span className="record-arrow">→</span></>;
+                const inner = <><span className="record-number">{String(idx + 1).padStart(2, "0")}</span><div className="record-question"><strong>{row.title?.trim() || "（无标题）"}</strong><span>{id != null ? `卦例 · ${id}` : "待补全"}</span><span className="record-source--compact"> · {source}</span></div><span className="record-cell">{formatReadingDate(row.date, row.month, row.day)}</span><span className="record-cell record-cell--method">{source}</span><span className="record-cell record-cell--status">{owner}</span><span className="record-arrow">→</span></>;
 
                 return (
                   <div className="record-entry" key={key}>
