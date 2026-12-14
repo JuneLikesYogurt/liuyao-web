@@ -208,14 +208,10 @@ export function countFeedbackCharacters(value: string | null): number {
 /** 整卦字段全量保存，空值可清除旧内容。 */
 export async function saveResultFeedback(params: {
   liuyaoId: string;
-  yongshen: number;
-  feedback_correct: boolean | null;
+  fulfilled: boolean | null;
   feedback: GuaFeedbackFields;
 }): Promise<void> {
-  const { liuyaoId, yongshen, feedback_correct, feedback } = params;
-  if (!Number.isFinite(yongshen) || yongshen < 0 || yongshen > 6) {
-    throw new Error("用神爻位无效");
-  }
+  const { liuyaoId, fulfilled, feedback } = params;
 
   const token = getClientAuthToken();
 
@@ -227,8 +223,7 @@ export async function saveResultFeedback(params: {
     },
     body: JSON.stringify({
       liuyao_id: Number(liuyaoId),
-      yongshen,
-      feedback_correct,
+      fulfilled,
       ...feedback
     })
   });
@@ -275,6 +270,7 @@ export interface GuaInfo {
 
 export interface LiuYaoDetail extends Partial<GuaFeedbackFields> {
   selected_yongshen?: number[];
+  fulfilled?: boolean | null;
   liuyao_id: number;
   title: string | null;
   source?: string | null;

@@ -38,7 +38,7 @@
 | 起卦入库 | Spring：`POST /?title&date&result&source`（**仅 query**，需 JWT） | 浏览器：`POST /api/cast`，**JSON body** `{ title, date, result, source }`（`public/prototype/bridge.js`）；Route 读 JSON 后拼 query 调 Spring；`Authorization` 透传（见 `app/api/cast/route.ts`） |
 | 卦象详情 | `GET /result?liuyao_id=`（需 JWT，仅记录所属用户） | `GET /api/result`；Route 与 `getLiuYaoDetail` 转发 **`Authorization: Bearer`**（服务端由 **`token` cookie** 注入） |
 | 用神计数 | `GET /result/countYongshen`（需 JWT，仅记录所属用户） | `GET /api/result/count-yongshen` → `{ value }`；浏览器经 `fetchCountYongshen` 带 Bearer |
-| 用神反馈 | `PUT /result/feedback`（需 JWT，本人或 ADMIN） | `PUT /api/result/feedback`；JSON 包含 `liuyao_id`、`yongshen`、`feedback_correct` 和五个整卦反馈字段，清空传 `null`。成功 **204** |
+| 本卦反馈 | `PUT /result/feedback`（需 JWT，本人或 ADMIN） | `PUT /api/result/feedback`；JSON 包含 `liuyao_id`、整卦应验 `fulfilled` 和五个整卦反馈字段，清空传 `null`。成功 **204** |
 | 用神 · 月日网格 | `GET /result/countYongshenGrid`（需 JWT） | `GET /api/result/count-yongshen-grid` → `fetchCountYongshenGrid`。结果页只打这一次：热力图用 144，折线由前端切当前（或所选）月支那一行。后端另有 `GET /result/countYongshenDayZhi`，**本仓库不调用** |
 | 历史（本人） | `GET /history`（需 JWT；`q`、`page`/`size`） | `/api/history` |
 | 历史 · 重命名 | `PATCH /history/{id}`（本人或 ADMIN；结果页「保存」触发） | `/api/history/[id]` |

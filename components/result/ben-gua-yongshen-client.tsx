@@ -35,6 +35,7 @@ function recordsByYao(records: YongshenRecord[] | undefined) {
 export function BenGuaYongShenClient({
   liuyaoId,
   initialSelectedYongshen,
+  initialFulfilled,
   initialFeedback,
   initialYongshenRecords,
   liushouLabels,
@@ -47,6 +48,7 @@ export function BenGuaYongShenClient({
 }: {
   liuyaoId: string;
   initialSelectedYongshen: number[];
+  initialFulfilled: boolean | null;
   initialFeedback: GuaFeedbackFields;
   initialYongshenRecords?: YongshenRecord[] | null;
   liushouLabels: string[];
@@ -65,7 +67,7 @@ export function BenGuaYongShenClient({
   const [outcomeYao, setOutcomeYao] = useState<number | null>(null);
   const [calculations, setCalculations] = useState<Record<number, true | string>>({});
   const pending = useRef(new Set<number>());
-  const [feedbackEdits, setFeedbackEdits] = useState<Record<number, boolean | null>>({});
+  const [fulfilled, setFulfilled] = useState(initialFulfilled);
   const [feedback, setFeedback] = useState(initialFeedback);
   const feedbackTooLong = [feedback.gua_analysis, feedback.prediction_result, feedback.actual_result]
     .some((value) => countFeedbackCharacters(value) > FEEDBACK_TEXT_LIMIT);
@@ -79,10 +81,6 @@ export function BenGuaYongShenClient({
   const calcLoading = calculation === true;
   const calcError = typeof calculation === "string" ? calculation : null;
   const countValue = current?.count_value ?? null;
-  const feedbackCorrect = outcomeYao != null && outcomeYao in feedbackEdits
-    ? feedbackEdits[outcomeYao]
-    : current?.feedback_correct ?? null;
-
   useEffect(() => {
     setSelection({ yao: outcomeYao, countValue, calcLoading });
   }, [outcomeYao, countValue, calcLoading, setSelection]);
@@ -126,29 +124,10 @@ export function BenGuaYongShenClient({
 
   const handleSaveFeedback = async () => {
     if (feedbackTooLong || saving) return;
-    const canSaveYongshenFeedback =
-      outcomeYao != null && countValue != null && !calcLoading;
     setSaving(true);
     setSaveError(null);
     try {
-      await saveResultFeedback({
-        liuyaoId,
-        yongshen: canSaveYongshenFeedback ? outcomeYao : 0,
-        feedback_correct: canSaveYongshenFeedback ? feedbackCorrect : null,
-        feedback
-      });
-      if (canSaveYongshenFeedback && outcomeYao != null && countValue != null) {
-        setRecordMap((prev) => {
-          const next = new Map(prev);
-          next.set(outcomeYao, {
-            yongshen: outcomeYao,
-            count_value: countValue,
-            feedback_correct: feedbackCorrect,
-            feedback_time: new Date().toISOString()
-          });
-          return next;
-        });
-      }
+      await saveResultFeedback({ liuyaoId, fulfilled, feedback });
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "保存失败");
     } finally {
@@ -182,13 +161,14 @@ export function BenGuaYongShenClient({
         countValue={countValue}
         calcLoading={calcLoading}
         calcError={calcError}
-        feedbackCorrect={feedbackCorrect}
+        fulfilled={fulfilled}
         feedback={feedback}
         feedbackTooLong={feedbackTooLong}
         saving={saving}
         saveError={saveError}
-        onFeedbackCorrectChange={(value) => {
-          if (outcomeYao != null) setFeedbackEdits((prev) => ({ ...prev, [outcomeYao]: value }));
+        onFulfilledChange={(value) => {
+          setFulfilled(value);
+          setSaveError(null);
         }}
         onTextChange={(field, value) => {
           setFeedback((prev) => ({ ...prev, [field]: value === "" ? null : value }));

@@ -21,12 +21,12 @@ export function GuaFeedbackPanel({
   countValue,
   calcLoading,
   calcError,
-  feedbackCorrect,
+  fulfilled,
   feedback,
   feedbackTooLong,
   saving,
   saveError,
-  onFeedbackCorrectChange,
+  onFulfilledChange,
   onTextChange,
   onTimingChange,
   onRecalculate,
@@ -38,12 +38,12 @@ export function GuaFeedbackPanel({
   countValue: number | null;
   calcLoading: boolean;
   calcError: string | null;
-  feedbackCorrect: boolean | null;
+  fulfilled: boolean | null;
   feedback: GuaFeedbackFields;
   feedbackTooLong: boolean;
   saving?: boolean;
   saveError?: string | null;
-  onFeedbackCorrectChange: (value: boolean | null) => void;
+  onFulfilledChange: (value: boolean | null) => void;
   onTextChange: (field: FeedbackTextField, value: string) => void;
   onTimingChange: (field: FeedbackTimingField, value: FulfillmentTiming | null) => void;
   onRecalculate: () => void;
@@ -134,37 +134,17 @@ export function GuaFeedbackPanel({
               onChange={(value) => onTimingChange("actual_timing", value)}
             />
 
-            {showYongshenSection ? (
-              <div>
-                <p className="field-label">是否应验</p>
-                <div className="feedback-choices">
-                  <button
-                    className="choice"
-                    type="button"
-                    aria-pressed={feedbackCorrect === true}
-                    onClick={() => onFeedbackCorrectChange(true)}
-                  >
-                    是
+            <fieldset className="real-feedback__timing">
+              <legend className="field-label">整卦应验</legend>
+              <div className="feedback-choices">
+                {([[true, "已应验"], [false, "未应验"], [null, "未判断"]] as const).map(([value, label]) => (
+                  <button key={label} className="choice" type="button"
+                    aria-pressed={fulfilled === value} onClick={() => onFulfilledChange(value)}>
+                    {label}
                   </button>
-                  <button
-                    className="choice"
-                    type="button"
-                    aria-pressed={feedbackCorrect === false}
-                    onClick={() => onFeedbackCorrectChange(false)}
-                  >
-                    否
-                  </button>
-                  <button
-                    className="button button--ghost real-feedback__small"
-                    type="button"
-                    disabled={feedbackCorrect === null}
-                    onClick={() => onFeedbackCorrectChange(null)}
-                  >
-                    清除
-                  </button>
-                </div>
+                ))}
               </div>
-            ) : null}
+            </fieldset>
           </div>
 
           <div className="real-feedback__foot">
@@ -174,7 +154,7 @@ export function GuaFeedbackPanel({
             <button
               className="button button--ink"
               type="button"
-              disabled={saving || calcLoading || feedbackTooLong}
+              disabled={saving || feedbackTooLong}
               onClick={() => void onSave()}
             >
               {saving ? "保存中…" : "保存反馈"}

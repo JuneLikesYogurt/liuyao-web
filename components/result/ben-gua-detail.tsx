@@ -83,6 +83,7 @@ export function BenGuaDetailContent({
     <BenGuaYongShenClient
       liuyaoId={liuyaoId}
       initialSelectedYongshen={detail.selected_yongshen ?? []}
+      initialFulfilled={detail.fulfilled ?? null}
       initialFeedback={{
         gua_analysis: detail.gua_analysis ?? null,
         prediction_result: detail.prediction_result ?? null,
