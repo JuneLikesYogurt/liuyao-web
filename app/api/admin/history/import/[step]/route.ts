@@ -19,7 +19,7 @@ export async function GET(req: Request, context: Context) {
 
 export async function POST(req: Request, context: Context) {
   const { step } = await context.params;
-  if (step !== "preview") return new Response(null, { status: 404 });
+  if (step !== "preview" && step !== "confirm") return new Response(null, { status: 404 });
   const max = 512 * 1024;
   if (Number(req.headers.get("content-length")) > max) return tooLarge();
   const reader = req.body?.getReader();
@@ -37,8 +37,8 @@ export async function POST(req: Request, context: Context) {
     length += part.value.length;
   }
   const headers = await sessionAuthHeaders(req);
-  headers.set("content-type", "text/csv; charset=UTF-8");
-  const response = await fetch(getBackendBaseUrl() + "/admin/history/import/preview", {
+  headers.set("content-type", step === "preview" ? "text/csv; charset=UTF-8" : "application/json");
+  const response = await fetch(getBackendBaseUrl() + "/admin/history/import/" + step, {
     method: "POST", headers, body: bytes.subarray(0, length), cache: "no-store"
   });
   return new Response(response.body, {

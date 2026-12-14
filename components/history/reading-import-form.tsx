@@ -5,10 +5,12 @@ import { useState, type FormEvent } from "react";
 
 type Issue = { row: number; sequence: string; reason: string };
 type Preview = { batchId: number | null; validCount: number; issues: Issue[] };
+type Receipt = { importedCount: number; issues: Issue[] };
 
 export function ReadingImportForm() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -21,6 +23,7 @@ export function ReadingImportForm() {
     }
     setBusy(true);
     setPreview(null);
+    setReceipt(null);
     setError("");
     try {
       const result = await fetch("/api/admin/history/import/preview", { method: "POST", body: file });
@@ -33,6 +36,26 @@ export function ReadingImportForm() {
       setBusy(false);
     }
   }
+
+  async function confirm(batchId: number) {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await fetch("/api/admin/history/import/confirm", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ batchId })
+      });
+      const data = await result.json().catch(() => null);
+      if (!result.ok || !data) throw new Error(data?.error ?? "导入失败，请稍后重试。");
+      setReceipt(data as Receipt);
+    } catch (ex) {
+      setError(ex instanceof Error ? ex.message : "导入失败，请稍后重试。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const issues = [...(preview?.issues ?? []), ...(receipt?.issues ?? [])].sort((a, b) => a.row - b.row);
 
   return (
     <main className="page page--narrow records-page">
@@ -55,6 +78,7 @@ export function ReadingImportForm() {
             <input className="field" type="file" accept=".csv,text/csv" disabled={busy} onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               setPreview(null);
+              setReceipt(null);
               setError("");
             }} />
           </label>
@@ -63,13 +87,17 @@ export function ReadingImportForm() {
         {error && <p className="auth-message--error" role="alert">{error}</p>}
         {preview && (
           <section>
-            <h2 className="section-title">预检结果</h2>
-            <p role="status">可导入 {preview.validCount} 条，跳过 {preview.issues.length} 条。</p>
-            {preview.issues.length > 0 && <ol>
-              {preview.issues.map((issue) => (
+            <h2 className="section-title">{receipt ? "导入结果" : "预检结果"}</h2>
+            <p role="status">{receipt ? `已导入 ${receipt.importedCount}` : `可导入 ${preview.validCount}`} 条，跳过 {issues.length} 条。</p>
+            {issues.length > 0 && <ol>
+              {issues.map((issue) => (
                 <li key={issue.row}>第 {issue.row} 行{issue.sequence ? "（序号 " + issue.sequence + "）" : ""}：{issue.reason}</li>
               ))}
             </ol>}
+            {!receipt && preview.batchId != null && <button className="button button--ink" type="button"
+              disabled={busy} onClick={() => void confirm(preview.batchId!)}>
+              {busy ? "导入中…" : `确认导入 ${preview.validCount} 条`}
+            </button>}
           </section>
         )}
       </section>
