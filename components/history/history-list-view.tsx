@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Download, Upload } from "lucide-react";
 
 import { AdminReadingFilterForm } from "@/components/history/admin-reading-filter-form";
 import { adminReadingFilters } from "@/lib/admin-reading-filters";
@@ -284,20 +285,27 @@ function HistoryListViewInner({
       : `共 ${totalElements} 条记录`;
 
   return (
-    <div className="page page--narrow records-page">
+    <div className={`page page--narrow records-page${adminFilters ? " records-page--admin" : ""}`}>
       <div className="page-head">
-        <div><p className="page-kicker">问卦卷宗</p><h1 className="page-title">{title}</h1><p className="page-subtitle">{description}</p></div>
-        {!adminFilters && <Link className="button" href="/">再起一卦</Link>}
-      </div>
-      <div className={`records-toolbar records-toolbar--real${adminFilters ? " records-toolbar--admin" : ""}`}>
-        {adminFilters && (
-          <div className="feedback-choices">
-            <Link className="button button--outline" href="/admin/history/import">导入卦例</Link>
-            <Link className="button button--outline" href={"/admin/history/export" + (adminQuery ? "?" + adminQuery : "")}>导出卦例</Link>
+        <div>
+          <p className="page-kicker">问卦卷宗</p>
+          <h1 className="page-title">{title}</h1>
+          {description && <p className="page-subtitle">{description}</p>}
+        </div>
+        {adminFilters ? (
+          <div className="admin-records-actions">
+            <Link className="button button--outline" href="/admin/history/import">
+              <Upload size={16} aria-hidden="true" />导入卦例
+            </Link>
+            <Link className="button button--outline" href={"/admin/history/export" + (adminQuery ? "?" + adminQuery : "")}>
+              <Download size={16} aria-hidden="true" />导出卦例
+            </Link>
           </div>
-        )}
+        ) : <Link className="button" href="/">再起一卦</Link>}
+      </div>
+      <div className={adminFilters ? "admin-records-toolbar" : "records-toolbar records-toolbar--real"}>
           {adminFilters ? (
-            <AdminReadingFilterForm key={adminQuery} query={adminQuery}
+            <AdminReadingFilterForm query={adminQuery}
               onApply={(filters) => replaceUrl({ page: 0, size: sizeFromUrl, q: "", filters })} />
           ) : <form
             onSubmit={handleSearchSubmit}
@@ -381,6 +389,7 @@ function HistoryListViewInner({
                         id={id}
                         title={row.title}
                         loginNext={loginNext}
+                        appearance={adminFilters ? "text" : undefined}
                         onDeleted={() => setRefreshVersion((version) => version + 1)}
                       />
                     ) : null}

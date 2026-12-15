@@ -8,13 +8,15 @@ export function DeleteGuaButton({
   title,
   loginNext,
   returnTo,
-  onDeleted
+  onDeleted,
+  appearance = "default"
 }: {
   id: number | string;
   title?: string | null;
   loginNext: string;
   returnTo?: "/history" | "/admin/history";
   onDeleted?: () => void;
+  appearance?: "default" | "text";
 }) {
   const router = useRouter();
   const pending = useRef(false);
@@ -58,7 +60,7 @@ export function DeleteGuaButton({
     <div className="delete-gua">
       <button
         type="button"
-        className="button button--danger delete-gua__button"
+        className={appearance === "text" ? "delete-gua__text" : "button button--danger delete-gua__button"}
         aria-label={`删除卦例「${label}」`}
         disabled={deleting}
         onClick={() => void remove()}
